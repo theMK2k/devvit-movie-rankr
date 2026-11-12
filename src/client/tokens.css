@@ -1,0 +1,30 @@
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Newsreader";
+  src: url("@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --paper: #e9dfcb;
+  --cream: #f8f1e4;
+  --ink: #211c18;
+  --muted: #5d5146;
+  --rule: #8c7d6b;
+  --line: #baac96;
+  --yellow: #f9e458;
+  --poster-fallback: #d1bda1;
+  --miss: #953d28;
+  --poster-shadow: 3px 3px 0 var(--ink);
+  --display: "Barlow Condensed", Impact, sans-serif;
+  --body: "Newsreader", Georgia, serif;
+}
