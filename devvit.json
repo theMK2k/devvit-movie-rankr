@@ -4,7 +4,7 @@
   "post": {
     "dir": "dist/client",
     "entrypoints": {
-      "default": { "entry": "index.html", "inline": true },
+      "default": { "entry": "index.html", "inline": true, "height": "regular" },
       "game": { "entry": "game.html" }
     }
   },

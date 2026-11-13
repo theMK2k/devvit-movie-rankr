@@ -138,15 +138,17 @@ test('daily lineups keep matchups close and save the highest rating for the fina
   assert.deepEqual(highestRounds, new Set([8, 9, 10]));
 });
 
-test('correct picks reveal the gap until the final round, retain the winner, and score one point per round', async () => {
+test('correct picks retain the winner and earn base and bonus points through the final round', async () => {
   const game = fixture();
   let view = await game.load();
   assert.equal(view.total, 10);
+  let points = 0;
 
   for (let round = 1; round <= view.total; round++) {
     assert.equal(view.phase, 'choose');
     assert.equal(view.round, round);
     assert.equal(view.score, round - 1);
+    assert.equal(view.points, points);
     assert.equal('ratings' in view, false);
     assert.ok(view.movies.every((movie) => !('rating' in movie)));
 
@@ -163,6 +165,8 @@ test('correct picks reveal the gap until the final round, retain the winner, and
       assert.deepEqual(result.ratings, [left, right]);
     }
     assert.equal(result.score, round);
+    points += 20;
+    assert.equal(result.points, points);
 
     view = await game.load();
     if (round < view.total) assert.equal(view.movies[0].id, winner.movieId);
@@ -170,6 +174,56 @@ test('correct picks reveal the gap until the final round, retain the winner, and
 
   assert.equal(view.phase, 'won');
   assert.equal(view.score, 10);
+  assert.equal(view.points, 200);
+  assert.equal(view.points, view.maxPoints);
+});
+
+test('speed points use elapsed server time and survive reloads and retries', async () => {
+  const game = fixture();
+  game.setTime('2026-11-13T12:00:00Z');
+  const first = await game.load();
+  game.setTime('2026-11-13T12:00:02Z');
+  const reloaded = await game.load();
+  assert.equal(reloaded.phase, 'choose');
+  assert.equal(reloaded.elapsedMs, 2000);
+  game.setTime('2026-11-13T12:00:03Z');
+  const { winner } = options(first);
+  const reveal: GameView = await (await game.submit(winner)).json();
+  assert.equal(reveal.points, 18);
+
+  game.setTime('2026-11-13T12:01:00Z');
+  assert.deepEqual(await (await game.submit(winner)).json(), reveal);
+  const second = await game.load();
+  assert.equal(second.phase, 'choose');
+  assert.equal(second.elapsedMs, 0);
+  game.setTime('2026-11-13T12:01:15Z');
+  const slow: GameView = await (await game.submit(options(second).winner)).json();
+  assert.equal(slow.points, 28);
+});
+
+test('countdown bonuses drop at each two-second boundary', async () => {
+  for (const [elapsed, expected] of [[0, 20], [1999, 20], [2000, 18], [4000, 16],
+    [6000, 14], [8000, 12], [9999, 12], [10000, 10], [15000, 10]] as const) {
+    const game = fixture();
+    const start = Date.parse('2026-11-13T12:00:00Z');
+    game.setTime(new Date(start).toISOString());
+    const view = await game.load();
+    game.setTime(new Date(start + elapsed).toISOString());
+    const result: GameView = await (await game.submit(options(view).winner)).json();
+    assert.equal(result.points, expected, `elapsed: ${elapsed}ms`);
+  }
+});
+
+test('saved picks from before the timer still earn base points', async () => {
+  const lineup = movies.slice(0, 2);
+  const game = fixture({
+    'movie-rankr:imdb:lineup:2026-11-13': JSON.stringify(lineup),
+    'movie-rankr:imdb:answer:2026-11-13:t2_player:1': lineup[0]!.id,
+  });
+  const view = await game.load();
+  assert.equal(view.phase, 'won');
+  assert.equal(view.points, 10);
+  assert.equal(view.maxPoints, 20);
 });
 
 test('the first saved answer wins across tabs and a loss cannot be replayed', async () => {
@@ -186,6 +240,7 @@ test('the first saved answer wins across tabs and a loss cannot be replayed', as
   assert.equal(first.phase, 'lost');
   assert.deepEqual(first.ratings, start.movies.map((movie) => rating(movie.id)));
   assert.equal(first.score, 0);
+  assert.equal(first.points, 0);
   assert.deepEqual(second, first);
   assert.deepEqual(await game.load(), first);
   assert.deepEqual(await (await game.submit(winner)).json(), first);

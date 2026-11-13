@@ -33,6 +33,7 @@ app.post('/api/playtest/reset', (c) => {
 
   const previewGame = createPreviewGame();
   previewGames.set(mode.id, previewGame);
+  if (c.req.query('defer') === '1') return c.body(null, 204);
   return previewGame.request(`/api/challenge?mode=${mode.id}`);
 });
 app.all('/api/*', (c) => {

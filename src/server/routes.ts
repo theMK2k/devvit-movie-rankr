@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { ALL_MOVIES, findChallengeMode, type ChallengeMode } from '../shared/challenges.ts';
 import type { ApiError, Guess } from '../shared/game.ts';
-import { expiresAfterChallenge, gameView, pickMovies, utcDay } from './game.ts';
+import { expiresAfterChallenge, gameView, pickMovies, utcDay, type Answer } from './game.ts';
 import { movies, type RatedMovie } from './movies.ts';
 
 const KEY_PREFIX = 'movie-rankr:imdb';
@@ -11,6 +11,12 @@ type Store = {
   mGet(keys: string[]): Promise<(string | null)[]>;
   set(key: string, value: string, options: { nx: true; expiration: Date }): Promise<unknown>;
 };
+
+function readAnswer(saved: string | null): Answer | null {
+  if (saved === null) return null;
+  // Existing runs saved the movie ID alone.
+  return saved.startsWith('{') ? JSON.parse(saved) : { movieId: saved };
+}
 
 export function gameRoutes(
   store: Store,
@@ -65,11 +71,23 @@ export function gameRoutes(
     const day = utcDay(now());
     const mode = c.get('mode');
     const lineup = await getLineup(day, mode);
-    const answers = await store.mGet(answerKeys(challengeKey(day, mode.id), userId, lineup.length - 1));
-    return c.json(gameView(day, mode.id, lineup, answers));
+    const keys = answerKeys(challengeKey(day, mode.id), userId, lineup.length - 1);
+    const answers = (await store.mGet(keys)).map(readAnswer);
+    const view = gameView(day, mode.id, lineup, answers);
+    if (view.phase !== 'choose') return c.json(view);
+
+    const timerKey = `${keys[view.round - 1]}:started`;
+    let started = await store.get(timerKey);
+    if (started === undefined) {
+      await store.set(timerKey, String(now().getTime()), { nx: true, expiration: expiresAfterChallenge(day) });
+      started = await store.get(timerKey);
+      if (started === undefined) throw new Error('The round timer could not be saved.');
+    }
+    return c.json({ ...view, elapsedMs: Math.max(0, now().getTime() - Number(started)) });
   });
 
   app.post('/guess', async (c) => {
+    const submittedAt = now();
     const userId = currentUser();
     if (!userId) return c.json<ApiError>({ message: 'Sign in to Reddit to play.' }, 401);
 
@@ -79,7 +97,7 @@ export function gameRoutes(
       return c.json<ApiError>({ message: 'Choose a movie from the current matchup.' }, 400);
     }
 
-    const day = utcDay(now());
+    const day = utcDay(submittedAt);
     if (guess.day !== day) {
       return c.json<ApiError>({ message: 'A new daily challenge is ready.' }, 409);
     }
@@ -87,7 +105,7 @@ export function gameRoutes(
     const mode = c.get('mode');
     const lineup = await getLineup(day, mode);
     const keys = answerKeys(challengeKey(day, mode.id), userId, lineup.length - 1);
-    const answers = await store.mGet(keys);
+    const answers = (await store.mGet(keys)).map(readAnswer);
     const view = gameView(day, mode.id, lineup, answers, guess.round);
     if (view.round !== guess.round || view.phase !== 'choose') return c.json(view);
 
@@ -97,10 +115,15 @@ export function gameRoutes(
 
     // First choice wins, including when two tabs submit different guesses at once.
     const key = keys[guess.round - 1]!;
-    await store.set(key, guess.movieId, { nx: true, expiration: expiresAfterChallenge(day) });
+    const started = await store.get(`${key}:started`);
+    if (started === undefined) {
+      return c.json<ApiError>({ message: 'Reload the matchup to start its timer.' }, 409);
+    }
+    const answer: Answer = { movieId: guess.movieId, elapsedMs: Math.max(0, submittedAt.getTime() - Number(started)) };
+    await store.set(key, JSON.stringify(answer), { nx: true, expiration: expiresAfterChallenge(day) });
     const saved = await store.get(key);
     if (!saved) throw new Error('The answer could not be saved.');
-    answers[guess.round - 1] = saved;
+    answers[guess.round - 1] = readAnswer(saved);
     return c.json(gameView(day, mode.id, lineup, answers, guess.round));
   });
 

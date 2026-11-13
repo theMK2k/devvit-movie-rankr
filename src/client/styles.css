@@ -104,6 +104,8 @@ h1 {
 }
 
 .progress b { color: var(--ink); }
+.round-metrics { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.round-metrics [role="timer"] { min-width: 4ch; text-align: right; }
 .progress-track { display: flex; gap: 4px; }
 .progress-track > span { flex: 1; height: 5px; background: var(--line); }
 .progress-track > [data-step="passed"] { background: var(--ink); }
@@ -251,7 +253,30 @@ h1 {
 }
 
 .splash h1 { margin-top: 16px; }
-.splash p { margin: 8px 0 16px; max-width: 28ch; }
+.splash .action { margin-top: 16px; }
+.splash-rules-trigger {
+  display: block;
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--ink);
+  background: transparent;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.splash-rules {
+  width: min(26rem, calc(100% - 32px));
+  max-height: calc(100% - 24px);
+  padding: 16px;
+  border: 1px solid var(--ink);
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: var(--poster-shadow);
+}
+.splash-rules::backdrop { background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.splash-rules h2 { margin: 0 0 8px; font: 800 1.75rem/1 var(--display); }
+.splash-rules p { font-size: 1rem; }
 .splash-art { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .splash-art .poster { padding: 4px; background: var(--cream); box-shadow: var(--poster-shadow); }
 .splash-art .poster:first-child { transform: translate(8%, 8%) rotate(-8deg); }
@@ -268,6 +293,17 @@ h1 {
   .splash-art .poster { grid-area: 1 / 1; }
   .splash-art .poster:first-child { transform: translate(-12%, -12%) rotate(-10deg); }
   .splash-art .poster:last-child { transform: translate(0, 4%) rotate(8deg); }
+}
+
+@media (max-height: 360px) {
+  .splash { padding-block: 12px; }
+  .splash h1 { font-size: clamp(1.75rem, 5vw, 2.25rem); }
+  .splash-art { width: min(100%, 16rem); justify-self: center; }
+}
+
+@media (max-height: 360px) and (max-width: 35rem) {
+  .splash { grid-template-columns: minmax(0, 1fr); }
+  .splash-art { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

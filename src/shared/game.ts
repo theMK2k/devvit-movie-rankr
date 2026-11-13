@@ -1,3 +1,5 @@
+export const ROUND_TIMER_MS = 10_000;
+
 export type Movie = {
   id: string;
   title: string;
@@ -10,9 +12,11 @@ export type GameView = {
   round: number;
   total: number;
   score: number;
+  points: number;
+  maxPoints: number;
   movies: [Movie, Movie];
 } & (
-  | { phase: 'choose' }
+  | { phase: 'choose'; elapsedMs?: number }
   | {
       phase: 'correct';
       choice: string;

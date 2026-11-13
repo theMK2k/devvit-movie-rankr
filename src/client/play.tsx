@@ -1,13 +1,13 @@
 import './styles.css';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ALL_MOVIES, challengeModes, challengeTitle, findChallengeMode } from '../shared/challenges.ts';
-import type { ApiError, GameView, Guess } from '../shared/game.ts';
+import { ALL_MOVIES, challengeTitle, findChallengeMode } from '../shared/challenges.ts';
+import { ROUND_TIMER_MS, type ApiError, type GameView, type Guess } from '../shared/game.ts';
 import { Action, Brand, Poster } from './ui.tsx';
 
 declare const __LOCAL_PLAYTEST__: boolean;
 
-if (__LOCAL_PLAYTEST__) void import('./playtest.css');
+const PlaytestTools = __LOCAL_PLAYTEST__ ? lazy(() => import('./playtest-tools.tsx').then((module) => ({ default: module.PlaytestTools }))) : null;
 
 const previewMode = __LOCAL_PLAYTEST__ ? new URLSearchParams(window.location.search).get('mode') : null;
 
@@ -29,6 +29,25 @@ async function requestView(path: string, options?: RequestInit): Promise<GameVie
     });
   }
   return response.json();
+}
+
+function secondsRemaining(elapsedMs: number) {
+  return Math.max(0, Math.ceil((ROUND_TIMER_MS - elapsedMs) / 1000));
+}
+
+function RoundTimer({ elapsedMs }: { elapsedMs: number }) {
+  const [seconds, setSeconds] = useState(() => secondsRemaining(elapsedMs));
+
+  useEffect(() => {
+    const displayedAt = performance.now();
+    const update = () => setSeconds(secondsRemaining(elapsedMs + performance.now() - displayedAt));
+    update();
+    const timer = window.setInterval(update, 100);
+    return () => window.clearInterval(timer);
+  }, [elapsedMs]);
+
+  const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return <span role="timer" aria-label="Round time">{time}</span>;
 }
 
 function Game() {
@@ -140,7 +159,10 @@ function Game() {
                     : index + 1 === view.round ? finished ? 'missed' : 'current' : 'upcoming'} />
                 ))}
               </span>
-              {!finished && <span>Score <b>{view.score}/{view.total}</b></span>}
+              <span className="round-metrics">
+                <span><b>{view.points.toLocaleString()}</b> pts</span>
+                {view.phase === 'choose' && <RoundTimer elapsedMs={view.elapsedMs ?? 0} />}
+              </span>
             </div>
             <p className="round-status" ref={finished ? undefined : roundStatus} tabIndex={finished ? undefined : -1}
               aria-hidden={finished ? true : undefined}>
@@ -183,7 +205,7 @@ function Game() {
               {finished ? (
                 <p className="matchup-result" ref={roundStatus} tabIndex={-1}>
                   <strong>{resultLabel}</strong>
-                  <span>Your score: {finished.score} of {finished.total}</span>
+                  <span>Your score: {finished.points.toLocaleString()} of {finished.maxPoints.toLocaleString()}</span>
                 </p>
               ) : <span className="versus" aria-hidden="true">vs</span>}
             </div>
@@ -205,26 +227,14 @@ function Game() {
         )}
       </main>
       <footer className="credits">
-        {__LOCAL_PLAYTEST__ && (
-          <div className="playtest-tools">
-            <label>
-              Challenge
-              <select value={previewMode ?? ALL_MOVIES.id} onChange={(event) => {
-                const url = new URL(window.location.href);
-                url.searchParams.set('mode', event.currentTarget.value);
-                window.location.assign(url.href);
-              }}>
-                {challengeModes.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </label>
-            <button className="playtest-reset" type="button" disabled={pending} onClick={() => void load(true, true)}>
-              Reset playtest
-            </button>
-          </div>
+        {PlaytestTools && (
+          <Suspense>
+            <PlaytestTools mode={previewMode ?? ALL_MOVIES.id} pending={pending} onReset={() => void load(true, true)} />
+          </Suspense>
         )}
         <details>
           <summary>Credits</summary>
-          <p>Ratings sourced from IMDb’s non-commercial dataset.</p>
+          <p>Ratings sourced from IMDb.</p>
           <p>Poster images sourced from TMDB.</p>
         </details>
       </footer>

@@ -4,7 +4,9 @@ A Devvit Web game for Reddit. Pick the poster for the movie with the higher IMDb
 
 All Movies draws from the full catalog. Decade and genre challenges draw from their own pools. Each mode has a shared daily lineup of eleven movies with distinct ratings in each subreddit. Each matchup is within half an IMDb point, and the highest-rated movie appears in one of the final three rounds. A returning winner can hold off at most three challengers in a row.
 
-Each Reddit account gets one run per mode per day. Progress follows the account across posts for the same mode within the subreddit. A perfect run is ten points. Daily challenges change at 00:00 UTC.
+Each Reddit account gets one run per mode per day. Progress follows the account across posts for the same mode within the subreddit. Daily challenges change at 00:00 UTC.
+
+Each correct pick earns 10 base points. The 10-second countdown starts with a 10-point bonus and drops by 2 points every 2 seconds, reaching zero when time runs out. Players can still answer after zero. A perfect run earns up to 200 points. Wrong picks earn zero for that round. The server starts the timer when it first serves the matchup. Reloading keeps that timer running, and reading a reveal before opening the next round costs no time.
 
 ## Run locally
 
@@ -15,7 +17,7 @@ npm ci
 npm start
 ```
 
-Open [localhost:4173](http://localhost:4173). The preview uses the real game routes with an in-memory store and one local player. Use the **Challenge** picker at the bottom of the game to try another mode. **Reset playtest** clears progress and deals a fresh lineup for the selected mode. The preview builds into `dist/playtest`. The Devvit build excludes the preview controls and reset endpoint.
+Open [localhost:4173](http://localhost:4173). The preview uses the real game routes with an in-memory store and one local player. Use the **Challenge** picker on the launch or game screen to try another mode. **Reset playtest** clears progress and deals a fresh lineup for the selected mode. The preview builds into `dist/playtest`. The Devvit build excludes the preview controls and reset endpoint.
 
 ```sh
 npm test

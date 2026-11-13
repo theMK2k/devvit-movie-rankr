@@ -23,3 +23,7 @@
 }
 
 .playtest-reset:disabled { cursor: progress; }
+
+.splash-playtest {
+  grid-column: 1 / -1;
+}

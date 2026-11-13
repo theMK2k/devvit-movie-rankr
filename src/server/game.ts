@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import type { GameView, Movie } from '../shared/game.ts';
+import { ROUND_TIMER_MS, type GameView, type Movie } from '../shared/game.ts';
 import type { RatedMovie } from './movies.ts';
 
 const DAY_MS = 86_400_000;
@@ -7,6 +7,14 @@ const MOVIES_PER_DAY = 11;
 const MAX_RATING_GAP_TENTHS = 5;
 const MAX_DEFENSES = 3;
 const FINAL_ROUNDS = 3;
+
+export type Answer = { movieId: string; elapsedMs?: number };
+
+function roundPoints(elapsedMs = ROUND_TIMER_MS) {
+  const remainingMs = Math.max(0, ROUND_TIMER_MS - elapsedMs);
+  const speedBonus = 2 * Math.ceil(remainingMs / 2000);
+  return 10 + speedBonus;
+}
 
 export function utcDay(now: Date) {
   return now.toISOString().slice(0, 10);
@@ -76,24 +84,28 @@ export function gameView(
   day: string,
   mode: string,
   lineup: readonly RatedMovie[],
-  answers: readonly (string | null)[],
+  answers: readonly (Answer | null)[],
   revealRound?: number,
 ): GameView {
   const total = lineup.length - 1;
+  const maxPoints = total * roundPoints(0);
   let incumbent = lineup[0]!;
+  let points = 0;
 
   for (let round = 1; round <= total; round++) {
     const challenger = lineup[round]!;
     const movies: [Movie, Movie] = [publicMovie(incumbent), publicMovie(challenger)];
-    const base = { day, mode, round, total, score: round - 1, movies };
-    const choice = answers[round - 1];
+    const base = { day, mode, round, total, score: round - 1, points, maxPoints, movies };
+    const answer = answers[round - 1];
 
-    if (!choice) return { ...base, phase: 'choose' };
+    if (!answer) return { ...base, phase: 'choose' };
 
+    const choice = answer.movieId;
     const winner = incumbent.rating > challenger.rating ? incumbent : challenger;
     const correct = choice === winner.id;
 
-    const result = { ...base, score: correct ? round : base.score, choice, winner: winner.id };
+    if (correct) points += roundPoints(answer.elapsedMs);
+    const result = { ...base, score: correct ? round : base.score, points, choice, winner: winner.id };
     if (!correct || round === total) {
       return {
         ...result,
