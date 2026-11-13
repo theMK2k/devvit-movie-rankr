@@ -17,7 +17,7 @@ npm ci
 npm start
 ```
 
-Open [localhost:4173](http://localhost:4173). The preview uses the real game routes with an in-memory store and one local player. Use the **Challenge** picker on the launch or game screen to try another mode. **Reset playtest** clears progress and deals a fresh lineup for the selected mode. The preview builds into `dist/playtest`. The Devvit build excludes the preview controls and reset endpoint.
+Open [localhost:4173](http://localhost:4173). The preview uses the real game routes with an in-memory store and one local player. Use the **Challenge** picker on the launch or game screen to try another mode. **Reset playtest** clears progress and timers for the selected mode while keeping today’s lineup. The preview builds into `dist/playtest`. The Devvit build excludes the preview controls and reset endpoint.
 
 ```sh
 npm test
