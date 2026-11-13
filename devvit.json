@@ -16,12 +16,15 @@
   "menu": {
     "items": [
       {
-        "label": "Create movie-rankr post",
+        "label": "Create movie-rankr challenge",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
       }
     ]
+  },
+  "forms": {
+    "challengeMode": "/internal/form/post-create"
   },
   "scripts": {
     "dev": "vite build --watch",

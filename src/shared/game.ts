@@ -6,6 +6,7 @@ export type Movie = {
 
 export type GameView = {
   day: string;
+  mode: string;
   round: number;
   total: number;
   score: number;
@@ -13,7 +14,13 @@ export type GameView = {
 } & (
   | { phase: 'choose' }
   | {
-      phase: 'correct' | 'won' | 'lost';
+      phase: 'correct';
+      choice: string;
+      winner: string;
+      gap: number;
+    }
+  | {
+      phase: 'won' | 'lost';
       choice: string;
       winner: string;
       ratings: [number, number];

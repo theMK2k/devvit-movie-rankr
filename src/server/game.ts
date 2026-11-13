@@ -3,7 +3,10 @@ import type { GameView, Movie } from '../shared/game.ts';
 import type { RatedMovie } from './movies.ts';
 
 const DAY_MS = 86_400_000;
-export const MOVIES_PER_DAY = 11;
+const MOVIES_PER_DAY = 11;
+const MAX_RATING_GAP_TENTHS = 5;
+const MAX_DEFENSES = 3;
+const FINAL_ROUNDS = 3;
 
 export function utcDay(now: Date) {
   return now.toISOString().slice(0, 10);
@@ -13,26 +16,56 @@ export function expiresAfterChallenge(day: string) {
   return new Date(Date.parse(day) + 2 * DAY_MS);
 }
 
-export function pickMovies(
-  catalog: readonly RatedMovie[],
-  count = MOVIES_PER_DAY,
-  randomIndex = randomInt,
-) {
-  const shuffled = [...catalog];
-  for (let index = shuffled.length - 1; index > 0; index--) {
-    const other = randomIndex(index + 1);
-    [shuffled[index], shuffled[other]] = [shuffled[other]!, shuffled[index]!];
+export function pickMovies(catalog: readonly RatedMovie[], randomIndex = randomInt) {
+  const byScore = new Map<number, RatedMovie[]>();
+  for (const movie of catalog) {
+    const score = Math.round(movie.rating * 10);
+    const group = byScore.get(score) ?? [];
+    group.push(movie);
+    byScore.set(score, group);
   }
 
-  const ratings = new Set<number>();
-  const lineup = [];
-  for (const movie of shuffled) {
-    if (ratings.has(movie.rating)) continue;
-    lineup.push(movie);
-    ratings.add(movie.rating);
-    if (lineup.length === count) return lineup;
+  const bands = [...byScore.keys()].flatMap((start) => {
+    const scores = Array.from({ length: MOVIES_PER_DAY }, (_, index) => start + index);
+    return scores.every((score) => byScore.has(score)) ? [scores] : [];
+  });
+  if (bands.length === 0) {
+    throw new Error(`The catalog needs a band of ${MOVIES_PER_DAY} consecutive IMDb ratings.`);
   }
-  throw new Error(`The catalog needs ${count} distinct IMDb ratings.`);
+
+  const band = bands[randomIndex(bands.length)]!;
+  const highest = band.at(-1)!;
+  const choices = band.map((score) => {
+    const group = byScore.get(score)!;
+    return { score, movie: group[randomIndex(group.length)]! };
+  });
+  for (let index = choices.length - 1; index > 0; index--) {
+    const other = randomIndex(index + 1);
+    [choices[index], choices[other]] = [choices[other]!, choices[index]!];
+  }
+
+  const lineup: RatedMovie[] = [];
+  // Try the randomized order first, backing up when a pick leaves no valid continuation.
+  function arrange(remaining: typeof choices, leader: number | undefined, defenses: number): boolean {
+    if (remaining.length === 0) return true;
+
+    for (const [index, { score, movie }] of remaining.entries()) {
+      if (score === highest && remaining.length > FINAL_ROUNDS) continue;
+      if (leader !== undefined && Math.abs(score - leader) > MAX_RATING_GAP_TENTHS) continue;
+      const nextDefenses = lineup.length > 1 && leader !== undefined && score < leader ? defenses + 1 : 0;
+      if (nextDefenses > MAX_DEFENSES) continue;
+
+      lineup.push(movie);
+      const next = remaining.toSpliced(index, 1);
+      if (arrange(next, Math.max(leader ?? score, score), nextDefenses)) return true;
+      lineup.pop();
+    }
+
+    return false;
+  }
+
+  if (!arrange(choices, undefined, 0)) throw new Error('Could not balance the daily lineup.');
+  return lineup;
 }
 
 function publicMovie({ id, title, year }: RatedMovie): Movie {
@@ -41,6 +74,7 @@ function publicMovie({ id, title, year }: RatedMovie): Movie {
 
 export function gameView(
   day: string,
+  mode: string,
   lineup: readonly RatedMovie[],
   answers: readonly (string | null)[],
   revealRound?: number,
@@ -51,7 +85,7 @@ export function gameView(
   for (let round = 1; round <= total; round++) {
     const challenger = lineup[round]!;
     const movies: [Movie, Movie] = [publicMovie(incumbent), publicMovie(challenger)];
-    const base = { day, round, total, score: round - 1, movies };
+    const base = { day, mode, round, total, score: round - 1, movies };
     const choice = answers[round - 1];
 
     if (!choice) return { ...base, phase: 'choose' };
@@ -59,15 +93,17 @@ export function gameView(
     const winner = incumbent.rating > challenger.rating ? incumbent : challenger;
     const correct = choice === winner.id;
 
-    if (!correct || round === total || round === revealRound) {
+    const result = { ...base, score: correct ? round : base.score, choice, winner: winner.id };
+    if (!correct || round === total) {
       return {
-        ...base,
-        phase: !correct ? 'lost' : round === total ? 'won' : 'correct',
-        score: correct ? round : base.score,
-        choice,
-        winner: winner.id,
+        ...result,
+        phase: correct ? 'won' : 'lost',
         ratings: [incumbent.rating, challenger.rating],
       };
+    }
+    if (round === revealRound) {
+      const gap = Math.round(Math.abs(incumbent.rating - challenger.rating) * 10) / 10;
+      return { ...result, phase: 'correct', gap };
     }
     incumbent = winner;
   }

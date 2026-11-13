@@ -1,8 +1,10 @@
 # movie-rankr
 
-A Devvit Web game for Reddit. Pick the poster for the movie with the higher IMDb rating. Each pick reveals both ratings. A correct pick earns a point and carries the winner into the next matchup. A miss ends the run.
+A Devvit Web game for Reddit. Pick the poster for the movie with the higher IMDb rating. A correct pick earns a point, reveals the rating gap, and carries the winner into the next matchup. A miss or a perfect run ends the challenge and reveals both IMDb ratings for the last matchup.
 
-Each subreddit installation gets a shared random lineup of eleven movies with distinct ratings. Each Reddit account gets one run per day, and progress follows the account across posts within the installation. A perfect run is ten points. The daily challenge changes at 00:00 UTC.
+All Movies draws from the full catalog. Decade and genre challenges draw from their own pools. Each mode has a shared daily lineup of eleven movies with distinct ratings in each subreddit. Each matchup is within half an IMDb point, and the highest-rated movie appears in one of the final three rounds. A returning winner can hold off at most three challengers in a row.
+
+Each Reddit account gets one run per mode per day. Progress follows the account across posts for the same mode within the subreddit. A perfect run is ten points. Daily challenges change at 00:00 UTC.
 
 ## Run locally
 
@@ -10,10 +12,10 @@ Use Node.js 24.18 or later.
 
 ```sh
 npm ci
-npm run preview
+npm start
 ```
 
-Open [localhost:4173](http://localhost:4173). The preview uses the real game routes with an in-memory store and one local player. Restart it to clear the run.
+Open [localhost:4173](http://localhost:4173). The preview uses the real game routes with an in-memory store and one local player. Use the **Challenge** picker at the bottom of the game to try another mode. **Reset playtest** clears progress and deals a fresh lineup for the selected mode. The preview builds into `dist/playtest`. The Devvit build excludes the preview controls and reset endpoint.
 
 ```sh
 npm test
@@ -28,14 +30,16 @@ npm run login
 npm run dev
 ```
 
-In the playtest subreddit, a moderator can choose **Create movie-rankr post** from the subreddit menu. The post serves a new challenge each day. Pass an existing Devvit test subreddit with `npm run dev -- r/your-test-subreddit`.
+In the playtest subreddit, a moderator can choose **Create movie-rankr challenge** from the subreddit menu, select a mode, and create its post. Each post serves a new challenge in its mode every day. Existing posts use All Movies. Pass an existing Devvit test subreddit with `npm run dev -- r/your-test-subreddit`.
 
 ## Catalog
 
 The [catalog](src/server/movies.ts) contains 1,000 feature films. It ranks candidates by vote count from the November 11, 2026 [IMDb ratings dataset](https://developer.imdb.com/non-commercial-datasets/). To approximate popularity with Western audiences, it includes English-language films produced in North America, Western Europe, Australia, or New Zealand, plus international films with at least 3,500 TMDB votes. IMDb vote totals are global. The selection uses them as a popularity proxy and does not measure regional viewership directly.
 
-Titles, release years, production countries, and poster paths were matched by IMDb ID using Asaniczka’s [Full TMDB Movies Dataset 2024](https://www.kaggle.com/datasets/asaniczka/tmdb-movies-dataset-2023-930k-movies), published under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). Each selected film has a TMDB poster bundled as WebP. Poster artwork has its own terms. See [TMDB’s usage and attribution FAQ](https://developer.themoviedb.org/docs/faq).
+Each catalog entry includes a numeric release decade derived from its release year. Use `decade === 1980` to select films released from 1980 through 1989. Films can belong to multiple genres. Use `genres.includes("Horror")` to select Horror films.
+
+Titles, release years, genres, production countries, and poster paths were matched by IMDb ID using Asaniczka’s [Full TMDB Movies Dataset 2024](https://www.kaggle.com/datasets/asaniczka/tmdb-movies-dataset-2023-930k-movies), published under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). Each selected film has a TMDB poster bundled as WebP. Poster artwork has its own terms. See [TMDB’s usage and attribution FAQ](https://developer.themoviedb.org/docs/faq).
 
 IMDb ratings come from its personal, non-commercial dataset. Confirm that the [IMDb terms or a license](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX) cover the intended public distribution before publishing.
 
-The server preserves the current day’s lineup and ratings in Redis. To change the lineup size, update `MOVIES_PER_DAY` in [src/server/game.ts](src/server/game.ts).
+The server preserves the current day’s lineup and ratings in Redis.

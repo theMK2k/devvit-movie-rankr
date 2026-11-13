@@ -1,4 +1,5 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { ALL_MOVIES, findChallengeMode, type ChallengeMode } from '../shared/challenges.ts';
 import type { ApiError, Guess } from '../shared/game.ts';
 import { expiresAfterChallenge, gameView, pickMovies, utcDay } from './game.ts';
 import { movies, type RatedMovie } from './movies.ts';
@@ -11,19 +12,37 @@ type Store = {
   set(key: string, value: string, options: { nx: true; expiration: Date }): Promise<unknown>;
 };
 
-export function gameRoutes(store: Store, currentUser: () => string | undefined, now = () => new Date()) {
-  const app = new Hono();
+export function gameRoutes(
+  store: Store,
+  currentUser: () => string | undefined,
+  now = () => new Date(),
+  currentMode: (c: Context) => unknown = () => undefined,
+) {
+  const app = new Hono<{ Variables: { mode: ChallengeMode } }>();
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
+    const modeId = currentMode(c);
+    const mode = modeId === undefined ? ALL_MOVIES : findChallengeMode(modeId);
+    if (!mode) return c.json<ApiError>({ message: 'This challenge mode is unavailable.' }, 400);
+
+    c.set('mode', mode);
     await next();
   });
 
-  async function getLineup(day: string): Promise<RatedMovie[]> {
-    const key = `${KEY_PREFIX}:lineup:${day}`;
+  function challengeKey(day: string, modeId: string) {
+    // Keep the original daily keys for existing All Movies posts and runs.
+    return modeId === ALL_MOVIES.id ? day : `${day}:${modeId}`;
+  }
+
+  async function getLineup(day: string, mode: ChallengeMode): Promise<RatedMovie[]> {
+    const key = `${KEY_PREFIX}:lineup:${challengeKey(day, mode.id)}`;
     const existing = await store.get(key);
     if (existing) return JSON.parse(existing);
 
-    await store.set(key, JSON.stringify(pickMovies(movies)), {
+    const pool = mode.kind === 'decade' ? movies.filter((movie) => movie.decade === mode.decade)
+      : mode.kind === 'genre' ? movies.filter((movie) => movie.genres.includes(mode.genre))
+      : movies;
+    await store.set(key, JSON.stringify(pickMovies(pool)), {
       nx: true,
       expiration: expiresAfterChallenge(day),
     });
@@ -33,9 +52,9 @@ export function gameRoutes(store: Store, currentUser: () => string | undefined, 
     return JSON.parse(saved);
   }
 
-  function answerKeys(day: string, userId: string, count: number) {
+  function answerKeys(challenge: string, userId: string, count: number) {
     return Array.from({ length: count }, (_, index) => (
-      `${KEY_PREFIX}:answer:${day}:${userId}:${index + 1}`
+      `${KEY_PREFIX}:answer:${challenge}:${userId}:${index + 1}`
     ));
   }
 
@@ -44,9 +63,10 @@ export function gameRoutes(store: Store, currentUser: () => string | undefined, 
     if (!userId) return c.json<ApiError>({ message: 'Sign in to Reddit to play.' }, 401);
 
     const day = utcDay(now());
-    const lineup = await getLineup(day);
-    const answers = await store.mGet(answerKeys(day, userId, lineup.length - 1));
-    return c.json(gameView(day, lineup, answers));
+    const mode = c.get('mode');
+    const lineup = await getLineup(day, mode);
+    const answers = await store.mGet(answerKeys(challengeKey(day, mode.id), userId, lineup.length - 1));
+    return c.json(gameView(day, mode.id, lineup, answers));
   });
 
   app.post('/guess', async (c) => {
@@ -64,10 +84,11 @@ export function gameRoutes(store: Store, currentUser: () => string | undefined, 
       return c.json<ApiError>({ message: 'A new daily challenge is ready.' }, 409);
     }
 
-    const lineup = await getLineup(day);
-    const keys = answerKeys(day, userId, lineup.length - 1);
+    const mode = c.get('mode');
+    const lineup = await getLineup(day, mode);
+    const keys = answerKeys(challengeKey(day, mode.id), userId, lineup.length - 1);
     const answers = await store.mGet(keys);
-    const view = gameView(day, lineup, answers, guess.round);
+    const view = gameView(day, mode.id, lineup, answers, guess.round);
     if (view.round !== guess.round || view.phase !== 'choose') return c.json(view);
 
     if (!view.movies.some((movie) => movie.id === guess.movieId)) {
@@ -80,7 +101,7 @@ export function gameRoutes(store: Store, currentUser: () => string | undefined, 
     const saved = await store.get(key);
     if (!saved) throw new Error('The answer could not be saved.');
     answers[guess.round - 1] = saved;
-    return c.json(gameView(day, lineup, answers, guess.round));
+    return c.json(gameView(day, mode.id, lineup, answers, guess.round));
   });
 
   return app;

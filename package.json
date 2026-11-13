@@ -12,7 +12,7 @@
     "login": "devvit login",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.client.json",
     "test": "node --test 'src/**/*.test.ts'",
-    "preview": "npm run build && node scripts/preview.ts"
+    "start": "vite build --mode local-playtest && node scripts/preview.ts"
   },
   "dependencies": {
     "@devvit/start": "0.15.3",

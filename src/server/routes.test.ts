@@ -1,25 +1,28 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import test from 'node:test';
+import { challengeModes } from '../shared/challenges.ts';
 import type { GameView, Guess } from '../shared/game.ts';
-import { MOVIES_PER_DAY, pickMovies } from './game.ts';
+import { pickMovies } from './game.ts';
 import { movies } from './movies.ts';
 import { gameRoutes } from './routes.ts';
 
-function fixture() {
+function fixture(initialData: Record<string, string> = {}) {
   let userId: string | undefined = 't2_player';
+  let postMode: unknown;
   let time = new Date('2026-11-13T23:59:59Z');
-  const data = new Map<string, string>();
+  const data = new Map(Object.entries(initialData));
   const app = gameRoutes({
     async get(key) { return data.get(key); },
     async mGet(keys) { return keys.map((key) => data.get(key) ?? null); },
     async set(key, value) {
       if (!data.has(key)) data.set(key, value);
     },
-  }, () => userId, () => time);
+  }, () => userId, () => time, () => postMode);
 
   return {
     app,
+    setPostMode(mode: unknown) { postMode = mode; },
     setUser(user: string | undefined) { userId = user; },
     setTime(value: string) { time = new Date(value); },
     async load(): Promise<GameView> {
@@ -58,14 +61,84 @@ test('the movie catalog has a unique bundled poster for each title', () => {
   assert.deepEqual(actual, expected);
 });
 
-test('daily lineups sample eleven movies with different ratings', () => {
-  const lineup = pickMovies(movies, MOVIES_PER_DAY, (max) => max - 1);
-  assert.equal(lineup.length, 11);
-  assert.equal(new Set(lineup.map((movie) => movie.rating)).size, 11);
-  assert.equal(lineup[0], movies[0]);
+test('every offered mode plays a full lineup from its own pool', async () => {
+  const game = fixture();
+  for (const mode of challengeModes) {
+    game.setPostMode(mode.id);
+    let view = await game.load();
+    assert.equal(view.mode, mode.id);
+    assert.equal(view.score, 0);
+    assert.equal(view.total, 10);
+
+    for (let round = 1; round <= view.total; round++) {
+      for (const { id } of view.movies) {
+        const movie = movies.find((candidate) => candidate.id === id)!;
+        if (mode.kind === 'decade') assert.equal(movie.decade, mode.decade);
+        if (mode.kind === 'genre') assert.ok(movie.genres.includes(mode.genre));
+      }
+      const response = await game.submit(options(view).winner);
+      assert.equal(response.status, 200);
+      view = await game.load();
+    }
+    assert.equal(view.phase, 'won');
+    assert.equal(view.score, 10);
+  }
 });
 
-test('correct picks reveal both ratings, retain the winner, and score one point per round', async () => {
+test('legacy and explicit All Movies posts share saved progress while themed posts keep their own', async () => {
+  const legacyLineup = movies.slice(0, 2);
+  const game = fixture({
+    'movie-rankr:imdb:lineup:2026-11-13': JSON.stringify(legacyLineup),
+  });
+  const legacy = await game.load();
+  assert.equal(legacy.mode, 'all');
+  assert.deepEqual(legacy.movies.map(({ id }) => id), legacyLineup.map(({ id }) => id));
+  await game.submit(options(legacy).loser);
+  const loss = await game.load();
+  assert.equal(loss.phase, 'lost');
+
+  game.setPostMode('genre-horror');
+  const horror = await game.load();
+  assert.equal(horror.phase, 'choose');
+  game.setUser('t2_other');
+  assert.deepEqual(await game.load(), horror);
+
+  game.setUser('t2_player');
+  game.setPostMode('all');
+  assert.deepEqual(await game.load(), loss);
+  game.setPostMode('invalid');
+  assert.equal((await game.app.request('/challenge')).status, 400);
+});
+
+test('daily lineups keep matchups close and save the highest rating for the final three rounds', () => {
+  const highestRounds = new Set<number>();
+  for (let seed = 1; seed <= 50; seed++) {
+    let state = seed;
+    const lineup = pickMovies(movies, (max) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return Math.floor(state / 2 ** 32 * max);
+    });
+    const ratings = lineup.map(({ rating }) => Math.round(rating * 10));
+    assert.equal(ratings.length, 11);
+    assert.equal(new Set(ratings).size, 11);
+
+    const highestRound = ratings.indexOf(Math.max(...ratings));
+    assert.ok(highestRound >= 8);
+    highestRounds.add(highestRound);
+
+    let incumbent = ratings[0]!;
+    let defenses = 0;
+    for (const [index, challenger] of ratings.slice(1).entries()) {
+      assert.ok(Math.abs(challenger - incumbent) <= 5);
+      defenses = index > 0 && challenger < incumbent ? defenses + 1 : 0;
+      assert.ok(defenses <= 3);
+      incumbent = Math.max(incumbent, challenger);
+    }
+  }
+  assert.deepEqual(highestRounds, new Set([8, 9, 10]));
+});
+
+test('correct picks reveal the gap until the final round, retain the winner, and score one point per round', async () => {
   const game = fixture();
   let view = await game.load();
   assert.equal(view.total, 10);
@@ -82,7 +155,13 @@ test('correct picks reveal both ratings, retain the winner, and score one point 
     assert.equal(response.status, 200);
     const result: GameView = await response.json();
     assert.equal(result.phase, round === view.total ? 'won' : 'correct');
-    assert.deepEqual(result.ratings, view.movies.map((movie) => rating(movie.id)));
+    const [left, right] = view.movies.map((movie) => rating(movie.id));
+    if (result.phase === 'correct') {
+      assert.equal('ratings' in result, false);
+      assert.equal(result.gap, Number(Math.abs(left! - right!).toFixed(1)));
+    } else {
+      assert.deepEqual(result.ratings, [left, right]);
+    }
     assert.equal(result.score, round);
 
     view = await game.load();
@@ -105,6 +184,7 @@ test('the first saved answer wins across tabs and a loss cannot be replayed', as
   const first: GameView = await responses[0].json();
   const second: GameView = await responses[1].json();
   assert.equal(first.phase, 'lost');
+  assert.deepEqual(first.ratings, start.movies.map((movie) => rating(movie.id)));
   assert.equal(first.score, 0);
   assert.deepEqual(second, first);
   assert.deepEqual(await game.load(), first);

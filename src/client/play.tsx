@@ -1,8 +1,15 @@
 import './styles.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { ALL_MOVIES, challengeModes, challengeTitle, findChallengeMode } from '../shared/challenges.ts';
 import type { ApiError, GameView, Guess } from '../shared/game.ts';
 import { Action, Brand, Poster } from './ui.tsx';
+
+declare const __LOCAL_PLAYTEST__: boolean;
+
+if (__LOCAL_PLAYTEST__) void import('./playtest.css');
+
+const previewMode = __LOCAL_PLAYTEST__ ? new URLSearchParams(window.location.search).get('mode') : null;
 
 const dateFormat = new Intl.DateTimeFormat('en', {
   month: 'long',
@@ -12,7 +19,9 @@ const dateFormat = new Intl.DateTimeFormat('en', {
 });
 
 async function requestView(path: string, options?: RequestInit): Promise<GameView> {
-  const response = await fetch(`/api/${path}`, options);
+  const url = new URL(`/api/${path}`, window.location.origin);
+  if (__LOCAL_PLAYTEST__ && previewMode) url.searchParams.set('mode', previewMode);
+  const response = await fetch(url, options);
   if (!response.ok) {
     const problem = await response.json().catch(() => null) as ApiError | null;
     throw Object.assign(new Error(problem?.message ?? 'The challenge couldn’t load. Try again.'), {
@@ -28,14 +37,20 @@ function Game() {
   const [error, setError] = useState('');
   const [signedOut, setSignedOut] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const shouldFocusHeading = useRef(false);
+  const roundStatus = useRef<HTMLParagraphElement>(null);
+  const shouldRestoreFocus = useRef(false);
 
-  const load = useCallback(async (focusHeading = false) => {
+  const load = useCallback(async (focusHeading = false, reset = false) => {
     setPending(true);
     setError('');
     try {
-      const challenge = await requestView('challenge');
-      shouldFocusHeading.current = focusHeading;
+      const challenge = __LOCAL_PLAYTEST__ && reset
+        ? await requestView('playtest/reset', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+          })
+        : await requestView('challenge');
+      shouldRestoreFocus.current = focusHeading;
       setView(challenge);
       setSignedOut(false);
     } catch (error) {
@@ -49,9 +64,10 @@ function Game() {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    if (!pending && shouldFocusHeading.current) {
-      shouldFocusHeading.current = false;
-      heading.current?.focus();
+    if (!pending && shouldRestoreFocus.current) {
+      shouldRestoreFocus.current = false;
+      const target = view?.phase === 'choose' ? heading.current : roundStatus.current;
+      target?.focus({ preventScroll: true });
     }
   }, [pending, view]);
 
@@ -80,7 +96,7 @@ function Game() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(guess),
       });
-      shouldFocusHeading.current = true;
+      shouldRestoreFocus.current = true;
       setView(result);
     } catch (error) {
       if ((error as { status?: number }).status === 409) {
@@ -95,24 +111,24 @@ function Game() {
 
   const revealed = view && view.phase !== 'choose' ? view : undefined;
   const date = view ? dateFormat.format(new Date(view.day)) : '';
-  const finished = revealed?.phase === 'won' || revealed?.phase === 'lost';
-  const title = revealed?.phase === 'won' ? 'Perfect run.'
-    : revealed?.phase === 'lost' ? 'Run over.'
-    : revealed?.phase === 'correct' ? 'That’s right.'
-    : 'Which movie ranks higher?';
+  const finished = revealed?.phase === 'won' || revealed?.phase === 'lost' ? revealed : undefined;
+  const correct = revealed?.phase === 'correct' ? revealed : undefined;
+  const mode = findChallengeMode(view?.mode) ?? ALL_MOVIES;
+  const resultLabel = finished?.phase === 'won' ? 'Perfect run' : 'Run over';
 
   return (
     <div className="shell">
       <header className="topbar">
         <Brand />
-        {view && <time dateTime={view.day}>{date}</time>}
+        {view && (
+          <div className="challenge-meta">
+            <time dateTime={view.day}>{date}</time>
+          </div>
+        )}
       </header>
       <main className="game" aria-busy={pending}>
         <div className="prompt">
-          <h1 ref={heading} tabIndex={-1}>{title}</h1>
-          {view && <p>{finished ? `Final score: ${view.score} of ${view.total} rounds`
-            : revealed ? 'The higher-rated movie moves on.'
-            : 'Pick the higher IMDb rating.'}</p>}
+          <h1 ref={heading} tabIndex={-1}>{challengeTitle(mode)}</h1>
         </div>
         {view ? (
           <>
@@ -126,10 +142,17 @@ function Game() {
               </span>
               {!finished && <span>Score <b>{view.score}/{view.total}</b></span>}
             </div>
+            <p className="round-status" ref={finished ? undefined : roundStatus} tabIndex={finished ? undefined : -1}
+              aria-hidden={finished ? true : undefined}>
+              {correct ? 'That’s right.' : 'Pick the higher IMDb rating.'}
+            </p>
             <div className="matchup" aria-label="Movie matchup">
               {view.movies.map((movie, index) => {
                 const winner = revealed?.winner === movie.id;
                 const chosen = revealed?.choice === movie.id;
+                const highlight = chosen
+                  ? winner ? ' movie-winner movie-correct' : ' movie-incorrect'
+                  : winner ? ' movie-winner' : '';
                 const caption = (
                   <>
                     <Poster movie={movie} />
@@ -137,23 +160,34 @@ function Game() {
                       <span className="movie-title">{movie.title}</span>
                       <span className="movie-year">{movie.year}</span>
                     </span>
-                    {revealed && (
+                    {(finished || (correct && winner)) && (
                       <span className="rating">
-                        <span><strong>{revealed.ratings[index]!.toFixed(1)}</strong> / 10</span>
-                        {winner ? <span>Higher rating</span> : chosen && <span>Your pick</span>}
+                        {finished ? (
+                          <>
+                            <span><strong>{finished.ratings[index]!.toFixed(1)}</strong> / 10</span>
+                            {winner ? <span>Higher rating</span> : chosen && <span>Your pick</span>}
+                          </>
+                        ) : correct && (
+                          <span><strong>{correct.gap.toFixed(1)}</strong> IMDb {correct.gap === 1 ? 'point' : 'points'} higher</span>
+                        )}
                       </span>
                     )}
                   </>
                 );
 
                 return revealed
-                  ? <div key={movie.id} className={winner ? 'movie movie-winner' : 'movie'}>{caption}</div>
+                  ? <div key={movie.id} className={`movie${highlight}`}>{caption}</div>
                   : <button key={movie.id} className="movie movie-choice" type="button"
                       disabled={pending} onClick={() => void choose(movie.id)}>{caption}</button>;
               })}
-              <span className="versus" aria-hidden="true">vs</span>
+              {finished ? (
+                <p className="matchup-result" ref={roundStatus} tabIndex={-1}>
+                  <strong>{resultLabel}</strong>
+                  <span>Your score: {finished.score} of {finished.total}</span>
+                </p>
+              ) : <span className="versus" aria-hidden="true">vs</span>}
             </div>
-            {revealed?.phase === 'correct' && (
+            {correct && (
               <div className="result">
                 <Action onClick={() => void load(true)} disabled={pending}>Next round</Action>
               </div>
@@ -171,6 +205,23 @@ function Game() {
         )}
       </main>
       <footer className="credits">
+        {__LOCAL_PLAYTEST__ && (
+          <div className="playtest-tools">
+            <label>
+              Challenge
+              <select value={previewMode ?? ALL_MOVIES.id} onChange={(event) => {
+                const url = new URL(window.location.href);
+                url.searchParams.set('mode', event.currentTarget.value);
+                window.location.assign(url.href);
+              }}>
+                {challengeModes.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+            <button className="playtest-reset" type="button" disabled={pending} onClick={() => void load(true, true)}>
+              Reset playtest
+            </button>
+          </div>
+        )}
         <details>
           <summary>Credits</summary>
           <p>Ratings sourced from IMDb’s non-commercial dataset.</p>

@@ -72,6 +72,8 @@ h1 {
 }
 
 .topbar time, .credits { color: var(--muted); font-size: 0.975rem; }
+.challenge-meta { display: grid; text-align: right; }
+.challenge-meta time { white-space: nowrap; }
 
 .game {
   width: min(100%, 42rem);
@@ -82,7 +84,13 @@ h1 {
 .prompt { text-align: center; }
 .prompt h1 { font-size: clamp(2.35rem, 6.6vw, 3.95rem); }
 .prompt h1:focus { outline: none; }
-.prompt p { margin: 12px auto 0; }
+.round-status {
+  margin: 0 0 12px;
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+.round-status[aria-hidden="true"] { visibility: hidden; }
 
 .progress {
   display: grid;
@@ -157,19 +165,37 @@ h1 {
 
 .movie-year { color: var(--muted); font-size: 0.95rem; }
 
-.versus {
+.versus, .matchup-result {
   position: absolute;
   top: 34%;
   left: 50%;
-  transform: translate(-50%, -50%) rotate(-8deg);
   display: grid;
   place-items: center;
-  width: clamp(30px, 6vw, 49px);
-  aspect-ratio: 1;
   color: var(--cream);
   background: var(--ink);
-  font: 800 clamp(1.1rem, 3vw, 1.75rem)/1 var(--display);
   pointer-events: none;
+}
+
+.versus {
+  transform: translate(-50%, -50%) rotate(-8deg);
+  width: clamp(30px, 6vw, 49px);
+  aspect-ratio: 1;
+  font: 800 clamp(1.1rem, 3vw, 1.75rem)/1 var(--display);
+}
+
+.matchup-result {
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 12px 20px;
+  text-align: center;
+}
+
+.matchup-result strong {
+  font: 800 clamp(1.5rem, 4vw, 2rem)/1 var(--display);
+  text-transform: uppercase;
 }
 
 .rating {
@@ -186,7 +212,8 @@ h1 {
 }
 
 .rating strong { font-size: 1.45rem; font-variant-numeric: tabular-nums; }
-.movie-winner { background: var(--yellow); }
+.movie-winner.movie-correct { background: var(--success); }
+.movie-incorrect { background: var(--incorrect); }
 
 .result, .notice { margin-top: 16px; text-align: center; }
 .notice .action { margin-top: 12px; }
@@ -233,7 +260,6 @@ h1 {
 @media (max-width: 35rem) {
   .topbar { min-height: 52px; }
   .game { padding-top: 28px; }
-  .prompt p { font-size: 1.05rem; }
   .progress { margin-top: 20px; }
   .rating { min-height: 3.6rem; }
   .splash { grid-template-columns: minmax(0, 1fr) minmax(0, 0.58fr); }

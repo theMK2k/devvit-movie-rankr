@@ -22,6 +22,8 @@
   --rule: #8c7d6b;
   --line: #baac96;
   --yellow: #f9e458;
+  --success: #b9dd9c;
+  --incorrect: #f4b5af;
   --poster-fallback: #d1bda1;
   --miss: #953d28;
   --poster-shadow: 3px 3px 0 var(--ink);

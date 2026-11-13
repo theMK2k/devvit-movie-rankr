@@ -1,0 +1,25 @@
+.playtest-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.playtest-tools select {
+  margin-left: 8px;
+  min-height: 44px;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.playtest-reset {
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.playtest-reset:disabled { cursor: progress; }
