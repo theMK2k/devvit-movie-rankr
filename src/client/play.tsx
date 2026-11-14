@@ -1,9 +1,9 @@
 import './styles.css';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ALL_MOVIES, challengeTitle, findChallengeMode } from '../shared/challenges.ts';
+import { ALL_MOVIES, findChallengeMode } from '../shared/challenges.ts';
 import { ROUND_TIMER_MS, type ApiError, type GameView, type Guess } from '../shared/game.ts';
-import { Action, Brand, Poster } from './ui.tsx';
+import { Action, Brand, ChallengeHeadline, Poster } from './ui.tsx';
 
 declare const __LOCAL_PLAYTEST__: boolean;
 
@@ -147,7 +147,7 @@ function Game() {
       </header>
       <main className="game" aria-busy={pending}>
         <div className="prompt">
-          <h1 ref={heading} tabIndex={-1}>{challengeTitle(mode)}</h1>
+          <h1 ref={heading} tabIndex={-1}><ChallengeHeadline mode={mode} /></h1>
         </div>
         {view ? (
           <>
@@ -166,7 +166,7 @@ function Game() {
             </div>
             <p className="round-status" ref={finished ? undefined : roundStatus} tabIndex={finished ? undefined : -1}
               aria-hidden={finished ? true : undefined}>
-              {correct ? 'That’s right.' : 'Pick the higher IMDb rating.'}
+              {correct ? 'That’s right.' : 'Pick the movie with the higher IMDb rating.'}
             </p>
             <div className="matchup" aria-label="Movie matchup">
               {view.movies.map((movie, index) => {
@@ -234,7 +234,7 @@ function Game() {
         )}
         <details>
           <summary>Credits</summary>
-          <p>Ratings sourced from IMDb.</p>
+          <p>Information courtesy of IMDb (https://www.imdb.com). Used with permission.</p>
           <p>Poster images sourced from TMDB.</p>
         </details>
       </footer>

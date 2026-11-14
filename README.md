@@ -32,7 +32,7 @@ npm run login
 npm run dev
 ```
 
-In the playtest subreddit, a moderator can choose **Create movie-rankr challenge** from the subreddit menu, select a mode, and create its post. Each post serves a new challenge in its mode every day. Existing posts use All Movies. Pass an existing Devvit test subreddit with `npm run dev -- r/your-test-subreddit`.
+In the playtest subreddit, a moderator can choose **Create movie-rankr challenge** from the subreddit menu, select a mode, and create its post. Creating a category’s first post publishes challenge #1 and enables daily posting for that category in the subreddit. The scheduler publishes the next numbered thread at 00:00 UTC. The moderator menu opens the existing thread if today’s post already exists. Numbered threads keep their original date and comments. Scored play closes at midnight UTC. Older unnumbered posts continue to serve the current daily challenge. Pass an existing Devvit test subreddit with `npm run dev -- r/your-test-subreddit`.
 
 ## Catalog
 

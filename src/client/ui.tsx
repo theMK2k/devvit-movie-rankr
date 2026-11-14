@@ -1,5 +1,16 @@
 import type { ReactNode } from 'react';
+import type { ChallengeMode } from '../shared/challenges.ts';
 import type { Movie } from '../shared/game.ts';
+
+export function ChallengeHeadline({ mode }: { mode: ChallengeMode }) {
+  return (
+    <>
+      Which {mode.kind !== 'all' && (
+        <><span className="challenge-category">{mode.kind === 'decade' ? mode.label : mode.label.toUpperCase()}</span>{' '}</>
+      )}movie ranks higher?
+    </>
+  );
+}
 
 export function FilmMark() {
   return <span className="film-mark" aria-hidden="true"><span /></span>;

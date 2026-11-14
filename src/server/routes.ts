@@ -23,15 +23,23 @@ export function gameRoutes(
   currentUser: () => string | undefined,
   now = () => new Date(),
   currentMode: (c: Context) => unknown = () => undefined,
+  currentPostDay: () => unknown = () => undefined,
 ) {
-  const app = new Hono<{ Variables: { mode: ChallengeMode } }>();
+  const app = new Hono<{ Variables: { mode: ChallengeMode; requestedAt: Date } }>();
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     const modeId = currentMode(c);
     const mode = modeId === undefined ? ALL_MOVIES : findChallengeMode(modeId);
     if (!mode) return c.json<ApiError>({ message: 'This challenge mode is unavailable.' }, 400);
 
+    const requestedAt = now();
+    const postDay = currentPostDay();
+    if (postDay !== undefined && postDay !== utcDay(requestedAt)) {
+      return c.json<ApiError>({ message: 'This daily challenge has ended. Open today’s post to play.' }, 410);
+    }
+
     c.set('mode', mode);
+    c.set('requestedAt', requestedAt);
     await next();
   });
 
@@ -68,7 +76,7 @@ export function gameRoutes(
     const userId = currentUser();
     if (!userId) return c.json<ApiError>({ message: 'Sign in to Reddit to play.' }, 401);
 
-    const day = utcDay(now());
+    const day = utcDay(c.get('requestedAt'));
     const mode = c.get('mode');
     const lineup = await getLineup(day, mode);
     const keys = answerKeys(challengeKey(day, mode.id), userId, lineup.length - 1);
@@ -87,7 +95,7 @@ export function gameRoutes(
   });
 
   app.post('/guess', async (c) => {
-    const submittedAt = now();
+    const submittedAt = c.get('requestedAt');
     const userId = currentUser();
     if (!userId) return c.json<ApiError>({ message: 'Sign in to Reddit to play.' }, 401);
 

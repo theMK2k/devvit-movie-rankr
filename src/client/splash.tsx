@@ -4,7 +4,7 @@ import { lazy, Suspense, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ALL_MOVIES, challengeTitle, findChallengeMode } from '../shared/challenges.ts';
 import { launchPosters } from './launch-posters.ts';
-import { Brand, Poster } from './ui.tsx';
+import { Brand, ChallengeHeadline, Poster } from './ui.tsx';
 
 declare const __LOCAL_PLAYTEST__: boolean;
 
@@ -40,7 +40,7 @@ function Splash() {
     <main className="splash">
       <div className="splash-copy">
         <Brand />
-        <h1>{title}</h1>
+        <h1><ChallengeHeadline mode={mode} /></h1>
         <button className="action" type="button" disabled={resetting} onClick={(event) => {
           if (context) {
             requestExpandedMode(event.nativeEvent, 'game', { title });

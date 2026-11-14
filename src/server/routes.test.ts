@@ -10,6 +10,7 @@ import { gameRoutes } from './routes.ts';
 function fixture(initialData: Record<string, string> = {}) {
   let userId: string | undefined = 't2_player';
   let postMode: unknown;
+  let postDay: unknown;
   let time = new Date('2026-11-13T23:59:59Z');
   const data = new Map(Object.entries(initialData));
   const app = gameRoutes({
@@ -18,10 +19,11 @@ function fixture(initialData: Record<string, string> = {}) {
     async set(key, value) {
       if (!data.has(key)) data.set(key, value);
     },
-  }, () => userId, () => time, () => postMode);
+  }, () => userId, () => time, () => postMode, () => postDay);
 
   return {
     app,
+    setPostDay(day: string) { postDay = day; },
     setPostMode(mode: unknown) { postMode = mode; },
     setUser(user: string | undefined) { userId = user; },
     setTime(value: string) { time = new Date(value); },
@@ -264,4 +266,15 @@ test('players share a lineup, progress is separate, and stale guesses cannot cro
   assert.equal(next.day, '2026-11-14');
   assert.equal(next.phase, 'choose');
   assert.equal(next.score, 0);
+});
+
+test('numbered posts close on rollover and keep their original day', async () => {
+  const game = fixture();
+  game.setPostDay('2026-11-13');
+  const view = await game.load();
+  game.setTime('2026-11-14T00:00:00Z');
+  assert.equal((await game.app.request('/challenge')).status, 410);
+  assert.equal((await game.submit(options(view).winner)).status, 410);
+  game.setPostDay('2026-11-14');
+  assert.equal((await game.load()).day, '2026-11-14');
 });

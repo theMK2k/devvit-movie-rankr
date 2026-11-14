@@ -114,6 +114,7 @@ h1 {
 
 .matchup {
   width: min(100%, 33rem);
+  container-type: inline-size;
   margin-inline: auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -169,7 +170,7 @@ h1 {
 
 .versus, .matchup-result {
   position: absolute;
-  top: 34%;
+  top: 34cqw;
   left: 50%;
   display: grid;
   place-items: center;
@@ -253,6 +254,7 @@ h1 {
 }
 
 .splash h1 { margin-top: 16px; }
+.challenge-category { color: var(--category); text-transform: none; }
 .splash .action { margin-top: 16px; }
 .splash-rules-trigger {
   display: block;

@@ -26,6 +26,14 @@
   "forms": {
     "challengeMode": "/internal/form/post-create"
   },
+  "scheduler": {
+    "tasks": {
+      "dailyPosts": {
+        "endpoint": "/internal/scheduler/daily-posts",
+        "cron": "0 0 * * *"
+      }
+    }
+  },
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build"
