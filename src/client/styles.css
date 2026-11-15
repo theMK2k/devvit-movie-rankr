@@ -345,6 +345,67 @@ h1 {
   .splash-art .poster:last-child { transform: translate(0, 4%) rotate(8deg); }
 }
 
+@media (max-height: 700px) {
+  .topbar { min-height: 44px; }
+  .game { padding-block: 12px 8px; }
+  .prompt h1 { font-size: clamp(1.85rem, 5.5vw, 3rem); }
+  .progress { margin-block: 10px 4px; }
+  .round-status { margin-bottom: 6px; font-size: 1rem; }
+  .matchup {
+    /* Reserve viewport height for captions, ratings, and the round action. */
+    --poster-max-height: max(6rem, calc(100svh - 24rem));
+    max-width: 30rem;
+  }
+  .matchup .poster {
+    position: relative;
+    width: min(100%, calc(var(--poster-max-height) * 2 / 3));
+    align-self: center;
+    overflow: clip;
+  }
+  .matchup .poster img { position: absolute; inset: 0; }
+  .matchup .poster-fallback {
+    position: absolute;
+    max-width: 100%;
+    padding: 4px;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .matchup .versus, .matchup .matchup-result {
+    top: min(34cqw, calc(var(--poster-max-height) / 2 + 8px));
+  }
+  .movie-info { gap: 2px; padding-block: 6px 2px; }
+  .movie-title { font-size: clamp(1.125rem, 2.5vw, 1.25rem); }
+  .rating {
+    gap: 2px 6px;
+    min-height: 0;
+    margin-top: 4px;
+    padding-top: 4px;
+    font-size: 0.9rem;
+  }
+  .rating strong { font-size: 1.25rem; }
+  .result { margin-top: 8px; }
+
+  .splash { padding-block: 16px; }
+  .splash h1, .splash .action { margin-top: 10px; }
+  .splash-art { width: min(100%, 65svh); justify-self: center; }
+}
+
+@media (max-height: 700px) and (max-width: 35rem) {
+  .shell { width: calc(100% - 1.25rem); }
+  .game { padding-top: 8px; }
+  .matchup {
+    --matchup-gap: 14px;
+    --poster-max-height: max(5.5rem, calc(100svh - 26rem));
+  }
+  .movie-title { font-size: 1.0625rem; }
+  .rating { line-height: 1.1; }
+  .splash-art { width: min(100%, 46svh); }
+}
+
+@media (max-height: 700px) and (max-width: 22rem) {
+  .matchup { --poster-max-height: max(5.5rem, calc(100svh - 29rem)); }
+}
+
 @media (max-height: 360px) {
   .splash { padding-block: 12px; }
   .splash h1 { font-size: clamp(1.75rem, 5vw, 2.25rem); }

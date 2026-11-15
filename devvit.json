@@ -4,11 +4,20 @@
   "post": {
     "dir": "dist/client",
     "entrypoints": {
-      "default": { "entry": "index.html", "inline": true, "height": "regular" },
-      "game": { "entry": "game.html" }
+      "default": {
+        "entry": "index.html",
+        "inline": true,
+        "height": "regular"
+      },
+      "game": {
+        "entry": "game.html"
+      }
     }
   },
-  "server": { "dir": "dist/server", "entry": "index.cjs" },
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
   "permissions": {
     "redis": true,
     "reddit": true
@@ -37,5 +46,8 @@
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build"
+  },
+  "dev": {
+    "subreddit": "movie_rankr_dev2"
   }
 }
