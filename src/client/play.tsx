@@ -55,7 +55,7 @@ function Game() {
   const [pending, setPending] = useState(true);
   const [error, setError] = useState('');
   const [signedOut, setSignedOut] = useState(false);
-  const [transition, setTransition] = useState<{ kind: 'fade' } | { kind: 'slide'; outgoing: Movie }>();
+  const [transition, setTransition] = useState<{ kind: 'fade' } | { kind: 'slide'; outgoing: Movie; winnerOnRight: boolean }>();
   const matchup = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const roundStatus = useRef<HTMLParagraphElement>(null);
@@ -76,9 +76,10 @@ function Game() {
         && challenge.day === previousRound.day && challenge.round === previousRound.round + 1
         && challenge.movies[0].id === previousRound.winner;
       if (advancing) {
-        const slide = previousRound.winner === previousRound.movies[1].id
-          && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        setTransition(slide ? { kind: 'slide', outgoing: previousRound.movies[0] } : { kind: 'fade' });
+        const winnerOnRight = previousRound.winner === previousRound.movies[1].id;
+        const outgoing = previousRound.movies[winnerOnRight ? 0 : 1];
+        setTransition(window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? { kind: 'fade' } : { kind: 'slide', outgoing, winnerOnRight });
       } else {
         setTransition(undefined);
       }
@@ -166,12 +167,12 @@ function Game() {
     const winnerOnRight = correct.winner === correct.movies[1].id;
     const departing = winnerOnRight ? left : right;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (winnerOnRight && !reducedMotion) {
+    if (!reducedMotion) {
       await load(true, false, correct);
       return;
     }
     const exit = departing.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: reducedMotion ? 180 : 260, easing: 'ease-out', fill: 'forwards',
+      duration: 180, easing: 'ease-out', fill: 'forwards',
     });
 
     try {
@@ -216,7 +217,9 @@ function Game() {
               {correct ? 'That’s right.' : 'Pick the movie with the higher IMDb rating.'}
             </p>
             <div className="matchup" ref={matchup} aria-label="Movie matchup"
-              data-transition={view.phase === 'choose' ? transition?.kind : undefined}>
+              data-transition={view.phase === 'choose' ? transition?.kind : undefined}
+              data-stays-left={view.phase === 'choose' && transition?.kind === 'slide' && !transition.winnerOnRight
+                ? '' : undefined}>
               {view.movies.map((movie, index) => {
                 const winner = revealed?.winner === movie.id;
                 const chosen = revealed?.choice === movie.id;

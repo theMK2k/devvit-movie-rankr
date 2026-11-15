@@ -146,6 +146,19 @@ h1 {
     animation: movie-slide 440ms ease-in-out;
   }
 
+  .matchup[data-stays-left] > .movie-choice:first-child {
+    position: relative;
+    z-index: 1;
+    animation: none;
+  }
+
+  .matchup[data-stays-left] > .movie-outgoing {
+    left: auto;
+    right: 0;
+  }
+
+  .matchup[data-transition="slide"] > .versus { z-index: 2; }
+
   .movie-outgoing {
     display: flex;
     position: absolute;
