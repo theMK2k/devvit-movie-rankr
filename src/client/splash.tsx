@@ -1,8 +1,9 @@
 import './styles.css';
 import { context, requestExpandedMode } from '@devvit/web/client';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ALL_MOVIES, challengeTitle, findChallengeMode } from '../shared/challenges.ts';
+import type { ChallengeProgress } from '../shared/game.ts';
 import { launchPosters } from './launch-posters.ts';
 import { Brand, ChallengeHeadline, Poster } from './ui.tsx';
 
@@ -17,6 +18,41 @@ function Splash() {
   const rules = useRef<HTMLDialogElement>(null);
   const [resetting, setResetting] = useState(false);
   const [resetMessage, setResetMessage] = useState('');
+  const [progress, setProgress] = useState<ChallengeProgress>();
+  const result = progress?.result;
+  const signedOut = progress?.signedIn === false;
+
+  useEffect(() => {
+    if (resetting) return;
+    let request: AbortController | undefined;
+
+    async function refreshProgress() {
+      if (document.visibilityState === 'hidden') return;
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      const url = __LOCAL_PLAYTEST__ ? `/api/progress?mode=${encodeURIComponent(mode.id)}` : '/api/progress';
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) return;
+        const saved: ChallengeProgress = await response.json();
+        if (!controller.signal.aborted) setProgress(saved);
+      } catch {
+        // Keep the launch screen usable when the progress request fails.
+      }
+    }
+
+    void refreshProgress();
+    document.addEventListener('visibilitychange', refreshProgress);
+    window.addEventListener('focus', refreshProgress);
+    window.addEventListener('pageshow', refreshProgress);
+    return () => {
+      request?.abort();
+      document.removeEventListener('visibilitychange', refreshProgress);
+      window.removeEventListener('focus', refreshProgress);
+      window.removeEventListener('pageshow', refreshProgress);
+    };
+  }, [mode.id, resetting]);
 
   async function reset() {
     setResetting(true);
@@ -28,6 +64,7 @@ function Splash() {
         headers: { 'Content-Type': 'application/json' },
       });
       if (!response.ok) throw new Error('Reset failed');
+      setProgress(undefined);
       setResetMessage('Playtest reset.');
     } catch {
       setResetMessage('Couldn’t reset the playtest. Try again.');
@@ -41,20 +78,29 @@ function Splash() {
       <div className="splash-copy">
         <Brand />
         <h1><ChallengeHeadline mode={mode} /></h1>
-        <button className="action" type="button" disabled={resetting} onClick={(event) => {
-          if (context) {
-            requestExpandedMode(event.nativeEvent, 'game', { title });
-          } else {
-            const gameUrl = __LOCAL_PLAYTEST__ && previewMode
-              ? `./game.html?mode=${encodeURIComponent(mode.id)}`
-              : './game.html';
-            window.location.assign(gameUrl);
-          }
-        }}>Play today</button>
-        <button className="splash-rules-trigger" type="button" aria-haspopup="dialog"
-          onClick={() => rules.current?.showModal()}>
-          How to play
-        </button>
+        {(signedOut || result || progress?.closed) && (
+          <p className="splash-progress" role="status">
+            {signedOut ? 'Sign in to Reddit to play this game.'
+              : result ? `You already played this challenge and scored ${result.points.toLocaleString()} of ${result.maxPoints.toLocaleString()} points.`
+              : 'This daily challenge has ended.'}
+          </p>
+        )}
+        <div className="splash-actions">
+          {!signedOut && !progress?.closed && <button className="action" type="button" disabled={resetting} onClick={(event) => {
+            if (context) {
+              requestExpandedMode(event.nativeEvent, 'game', { title });
+            } else {
+              const gameUrl = __LOCAL_PLAYTEST__ && previewMode
+                ? `./game.html?mode=${encodeURIComponent(mode.id)}`
+                : './game.html';
+              window.location.assign(gameUrl);
+            }
+          }}>{result ? 'View result' : 'Play today'}</button>}
+          <button className="splash-rules-trigger" type="button" aria-haspopup="dialog"
+            onClick={() => rules.current?.showModal()}>
+            How to play
+          </button>
+        </div>
         <dialog className="splash-rules" ref={rules} aria-labelledby="rules-title">
           <h2 id="rules-title">How to play</h2>
           <p>Survive 10 rounds by picking the movie with the higher IMDb rating. Earn 10 points per correct pick, plus up to 10 bonus points for answering quickly.</p>

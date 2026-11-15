@@ -1,5 +1,11 @@
 export const ROUND_TIMER_MS = 10_000;
 
+export type ChallengeProgress = {
+  signedIn: boolean;
+  closed: boolean;
+  result: { points: number; maxPoints: number } | null;
+};
+
 export type Movie = {
   id: string;
   title: string;

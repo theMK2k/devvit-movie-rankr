@@ -278,3 +278,43 @@ test('numbered posts close on rollover and keep their original day', async () =>
   game.setPostDay('2026-11-14');
   assert.equal((await game.load()).day, '2026-11-14');
 });
+
+test('launch progress uses the current player and post without starting the timer', async () => {
+  const day = '2026-11-13';
+  const mode = 'genre-horror';
+  const lineup = pickMovies(movies.filter((movie) => movie.genres.includes('Horror')));
+  const game = fixture({
+    [`movie-rankr:imdb:lineup:${day}:${mode}`]: JSON.stringify(lineup),
+  });
+  game.setPostDay(day);
+  game.setPostMode(mode);
+  const progress = async () => {
+    const response = await game.app.request('/progress');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    return response.json();
+  };
+
+  const empty = { signedIn: true, closed: false, result: null };
+  assert.deepEqual(await progress(), empty);
+  assert.equal((await game.submit({ day, round: 1, movieId: lineup[0]!.id })).status, 409);
+  let view = await game.load();
+  for (let round = 1; round <= 2; round++) {
+    assert.equal((await game.submit(options(view).winner)).status, 200);
+    assert.deepEqual(await progress(), empty);
+    view = await game.load();
+  }
+  assert.equal((await game.submit(options(view).loser)).status, 200);
+  const result = { points: 40, maxPoints: 200 };
+  assert.deepEqual(await progress(), { ...empty, result });
+  game.setUser('t2_other');
+  assert.deepEqual(await progress(), empty);
+  game.setUser(undefined);
+  assert.deepEqual(await progress(), { ...empty, signedIn: false });
+  game.setUser('t2_player');
+  game.setPostMode('all');
+  assert.deepEqual(await progress(), empty);
+  game.setPostMode(mode);
+  game.setTime('2026-11-14T00:00:00Z');
+  assert.deepEqual(await progress(), { signedIn: true, closed: true, result });
+});

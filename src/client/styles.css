@@ -302,6 +302,7 @@ h1 {
 }
 
 .splash h1 { margin-top: 16px; }
+.splash-progress { margin-top: 8px; font-size: 1rem; }
 .challenge-category { color: var(--category); text-transform: none; }
 .splash .action { margin-top: 16px; }
 .splash-rules-trigger {
@@ -415,6 +416,8 @@ h1 {
 @media (max-height: 360px) and (max-width: 35rem) {
   .splash { grid-template-columns: minmax(0, 1fr); }
   .splash-art { display: none; }
+  .splash-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .splash-actions button { margin-top: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

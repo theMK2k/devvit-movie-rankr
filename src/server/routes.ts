@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { ALL_MOVIES, findChallengeMode, type ChallengeMode } from '../shared/challenges.ts';
-import type { ApiError, Guess } from '../shared/game.ts';
+import type { ApiError, ChallengeProgress, Guess } from '../shared/game.ts';
 import { expiresAfterChallenge, gameView, pickMovies, utcDay, type Answer } from './game.ts';
 import { movies, type RatedMovie } from './movies.ts';
 
@@ -25,7 +25,12 @@ export function gameRoutes(
   currentMode: (c: Context) => unknown = () => undefined,
   currentPostDay: () => unknown = () => undefined,
 ) {
-  const app = new Hono<{ Variables: { mode: ChallengeMode; requestedAt: Date } }>();
+  const app = new Hono<{ Variables: {
+    mode: ChallengeMode;
+    requestedAt: Date;
+    challengeDay: string | undefined;
+    closed: boolean;
+  } }>();
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     const modeId = currentMode(c);
@@ -34,12 +39,11 @@ export function gameRoutes(
 
     const requestedAt = now();
     const postDay = currentPostDay();
-    if (postDay !== undefined && postDay !== utcDay(requestedAt)) {
-      return c.json<ApiError>({ message: 'This daily challenge has ended. Open today’s post to play.' }, 410);
-    }
-
+    const today = utcDay(requestedAt);
     c.set('mode', mode);
     c.set('requestedAt', requestedAt);
+    c.set('challengeDay', postDay === undefined ? today : typeof postDay === 'string' ? postDay : undefined);
+    c.set('closed', postDay !== undefined && postDay !== today);
     await next();
   });
 
@@ -71,6 +75,33 @@ export function gameRoutes(
       `${KEY_PREFIX}:answer:${challenge}:${userId}:${index + 1}`
     ));
   }
+
+  app.get('/progress', async (c) => {
+    const closed = c.get('closed');
+    const day = c.get('challengeDay');
+    const userId = currentUser();
+    const progress: ChallengeProgress = { signedIn: Boolean(userId), closed, result: null };
+    if (!day || !userId) return c.json(progress);
+
+    const mode = c.get('mode');
+    const key = challengeKey(day, mode.id);
+    const saved = await store.get(`${KEY_PREFIX}:lineup:${key}`);
+    if (!saved) return c.json(progress);
+
+    const lineup: RatedMovie[] = JSON.parse(saved);
+    const answers = (await store.mGet(answerKeys(key, userId, lineup.length - 1))).map(readAnswer);
+    const view = gameView(day, mode.id, lineup, answers);
+    const result = view.phase === 'won' || view.phase === 'lost'
+      ? { points: view.points, maxPoints: view.maxPoints } : null;
+    return c.json<ChallengeProgress>({ ...progress, result });
+  });
+
+  app.use('*', async (c, next) => {
+    if (c.get('closed')) {
+      return c.json<ApiError>({ message: 'This daily challenge has ended. Open today’s post to play.' }, 410);
+    }
+    await next();
+  });
 
   app.get('/challenge', async (c) => {
     const userId = currentUser();
