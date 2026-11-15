@@ -1,0 +1,241 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: var(--paper); }
+    #cf-ink { position: absolute; inset: 0; background: var(--ink); }
+
+    /* THREAD world: comments as film type on ink. */
+    .th-label {
+      position: absolute;
+      left: 150px;
+      font: 800 36px/1 var(--display);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--yellow);
+    }
+    .cm { position: absolute; margin: 0; color: var(--cream); font: 500 88px/1.15 var(--body); }
+    .reply { border-left: 4px solid var(--muted); padding-left: 36px; }
+    #th-label { top: 200px; }
+    #th-c1 { left: 150px; top: 262px; width: 1580px; }
+    #th-r1 { left: 150px; top: 540px; margin-left: 96px; width: 1400px; font-size: 60px; line-height: 1.2; }
+    .hl { position: relative; display: inline-block; }
+    .hl-bg {
+      position: absolute;
+      left: -0.12em;
+      right: -0.12em;
+      top: 0.12em;
+      bottom: 0.02em;
+      background: var(--yellow);
+      transform-origin: 0 50%;
+    }
+    .hl-tx { position: relative; }
+    .w { display: inline-block; }
+
+    #th2-label { top: 120px; }
+    #th2-c1 { left: 150px; top: 172px; width: 1580px; font-size: 48px; opacity: 0.55; }
+    #th2-r2 { left: 150px; top: 262px; margin-left: 96px; width: 1400px; height: 500px; font-size: 72px; line-height: 1.1; }
+    #th2-r3 { left: 150px; top: 790px; margin-left: 96px; width: 1400px; font-size: 52px; line-height: 1.2; }
+    #th2-r4 { left: 150px; top: 872px; margin-left: 96px; width: 1400px; font-size: 52px; line-height: 1.2; }
+
+    /* GAME world: the phone at 1.5x, cropped by the bottom of the frame, and the matchup cards on top of it. */
+    #cf-cam { position: absolute; inset: 0; }
+    #cf-phone { --pz: 1.5; --bz: 20px; left: 968.75px; top: 10px; opacity: 0; }
+    #cf-phone .matchup { height: 363px; }
+    #cf-next { display: grid; width: max-content; margin: 16px auto 0; opacity: 0; }
+    #cf-matchup { position: absolute; left: 675.17px; top: 293.3px; height: 363px; zoom: 1.5; }
+    #cf-matchup .movie { opacity: 0; }
+    #cf-vs { opacity: 0; }
+
+    .cf-line { left: 96px; top: 400px; width: 820px; }
+  </style>
+
+  <div id="root" data-composition-id="fight" data-width="1920" data-height="1080">
+    <div id="cf-ink"></div>
+
+    <div id="th">
+      <p id="th-label" class="th-label">Today&rsquo;s movie-rankr thread</p>
+      <p id="th-c1" class="cm"><span class="ct">No way </span><span id="hl-fg" class="hl"><span class="hl-bg"></span><span class="hl-tx">Forrest Gump</span></span><span class="ct"> rates higher than </span><span id="hl-mat" class="hl"><span class="hl-bg"></span><span class="hl-tx">The Matrix</span></span><span class="ct">.</span></p>
+      <p id="th-r1" class="cm reply"><span class="w">It&rsquo;s</span> <span class="w">round</span> <span class="w">3</span> <span class="w">of</span> <span class="w">today&rsquo;s</span> <span class="w">lineup.</span> <span class="w">Go</span> <span class="w">play</span> <span class="w">it.</span></p>
+    </div>
+
+    <div id="cf-cam">
+      <div id="cf-phone" class="phone">
+        <div class="phone-screen">
+          <span class="phone-cam"></span>
+          <div class="rk screen-game">
+            <div class="shell">
+              <header class="topbar">
+                <span class="brand"><span class="film-mark"><span></span></span>movie-rankr</span>
+                <time data-var-text="gameDate">November 14, 2026</time>
+              </header>
+              <main class="game">
+                <h1 class="headline">Which movie ranks higher?</h1>
+                <div class="progress">
+                  <span>Round 3 of 10</span>
+                  <span class="progress-track"><span class="passed"></span><span class="passed"></span><span id="cf-d3" class="current"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span>
+                  <span class="round-metrics"><span><b id="cf-pts">36</b> pts</span><span id="cf-timer" class="timer">0:10</span></span>
+                </div>
+                <p id="cf-status" class="round-status">Pick the movie with the higher IMDb rating.</p>
+                <div class="matchup"></div>
+                <span id="cf-next" class="action">Next round</span>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="cf-matchup" class="rk matchup">
+        <div id="cf-fg" class="movie">
+          <span class="poster"><img src="assets/posters/tt0109830.webp" alt="" /></span>
+          <span class="movie-info"><span class="movie-title">Forrest Gump</span><span class="movie-year">1994</span></span>
+          <span id="cf-r-fg" class="rating"><span><strong>0.1</strong> IMDb points higher</span></span>
+        </div>
+        <div id="cf-mat" class="movie">
+          <span class="poster"><img src="assets/posters/tt0133093.webp" alt="" /></span>
+          <span class="movie-info"><span class="movie-title">The Matrix</span><span class="movie-year">1999</span></span>
+        </div>
+        <span id="cf-vs" class="versus">vs</span>
+      </div>
+    </div>
+
+    <div id="cf-l1" class="clip" data-start="5.6" data-duration="4.3" data-track-index="2">
+      <div class="film-line cf-line" style="font-size: 150px"><span class="w">Who&rsquo;s</span><br /><span class="w">right?</span></div>
+    </div>
+    <div id="cf-l2" class="clip" data-start="13.3" data-duration="2.3" data-track-index="2">
+      <div class="film-line cf-line" style="font-size: 120px"><span class="w">Settled</span> <span class="w">by</span><br /><span class="w">a</span> <span class="w">tenth</span> <span class="w">of</span><br /><span class="w">a</span> <span class="w">point</span></div>
+    </div>
+
+    <div id="th2" style="opacity: 0">
+      <p id="th2-label" class="th-label">Today&rsquo;s movie-rankr thread</p>
+      <p id="th2-c1" class="cm">No way Forrest Gump rates higher than The Matrix.</p>
+      <p id="th2-r2" class="cm reply"><span class="w">Forrest</span> <span class="w">Gump.</span> <span class="w">By</span> <span class="w">0.1.</span> <span class="w">Sorry.</span></p>
+      <p id="th2-r3" class="cm reply"><span class="w">Got</span> <span class="w">that</span> <span class="w">one.</span> <span class="w">Lost</span> <span class="w">on</span> <span class="w">round</span> <span class="w">6.</span></p>
+      <p id="th2-r4" class="cm reply"><span class="w">Same</span> <span class="w">lineup</span> <span class="w">for</span> <span class="w">all</span> <span class="w">of</span> <span class="w">us.</span> <span class="w">Rematch</span> <span class="w">tomorrow.</span></p>
+    </div>
+
+    <div id="cf-claim" class="clip" data-start="21.9" data-duration="3.9" data-track-index="3">
+      <div class="film-line" style="left: 0; top: 330px; width: 1920px; text-align: center; font-size: 150px; color: var(--cream)"><span class="w">Settle</span> <span class="w">it</span> <span class="w">daily,</span><br /><span class="w">in</span> <span class="w">your</span> <span class="w">subreddit</span></div>
+    </div>
+
+    <div id="cf-touch" class="touch"></div>
+  </div>
+
+  <script>
+    (async function () {
+      // The highlighted titles turn into cards from wherever the type put them, so measure them
+      // once the fonts are in. Layout offsets ignore any preview scaling.
+      try { await document.fonts.ready; } catch (e) {}
+
+      const css = getComputedStyle(document.documentElement);
+      const C = (k) => css.getPropertyValue("--" + k).trim();
+      const ink = C("ink"), cream = C("cream"), muted = C("muted"), success = C("success");
+
+      const Z = 1.5;
+      const H1 = 297.4, HS = 363;
+      const FINAL = { fg: [1134.3, 663.0], mat: [1405.6, 663.0] };
+      const c1 = document.getElementById("th-c1");
+      function chip(id) {
+        const el = document.getElementById(id);
+        return { cx: c1.offsetLeft + el.offsetLeft + el.offsetWidth / 2, cy: c1.offsetTop + el.offsetTop + el.offsetHeight / 2, w: el.offsetWidth };
+      }
+      const chips = { fg: chip("hl-fg"), mat: chip("hl-mat") };
+      const start = (k) => ({
+        x: (chips[k].cx - FINAL[k][0]) / Z,
+        y: (chips[k].cy - FINAL[k][1]) / Z,
+        scale: 0.4,
+      });
+
+      gsap.set(".hl-bg", { scaleX: 0 });
+      gsap.set("#cf-fg", { x: 0, minHeight: H1 });
+      gsap.set("#cf-mat", { x: 180.85, minHeight: H1 });
+      gsap.set(["#th-r1", "#th-r1 .w"], { opacity: 0 });
+      gsap.set("#cf-touch", { x: 960, y: 540, opacity: 0 });
+
+      const tl = gsap.timeline({ paused: true });
+      const ft = (sel, from, to, t) => tl.fromTo(sel, from, Object.assign({ immediateRender: false }, to), t);
+      const txt = (sel, v, t) => tl.set(sel, { textContent: v }, t);
+      const wordsIn = (sel, t) =>
+        ft(sel + " .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.067, ease: "power2.out" }, t);
+      const wordsOut = (sel, t) =>
+        tl.to(sel + " .w", { opacity: 0, filter: "blur(8px)", duration: 0.18, stagger: 0.03, ease: "power2.in" }, t);
+      const greyIn = (sel, t) =>
+        ft(sel + " .w", { opacity: 0, color: muted }, { opacity: 1, color: cream, duration: 0.14, stagger: 0.07, ease: "power1.out" }, t);
+      function touch(x, y, t) {
+        tl.set("#cf-touch", { x, y, scale: 0.6, opacity: 0 }, t - 0.02);
+        tl.to("#cf-touch", { scale: 1, opacity: 0.22, duration: 0.08, ease: "power2.out" }, t);
+        tl.to("#cf-touch", { scale: 1.06, opacity: 0, duration: 0.22, ease: "power1.out" }, t + 0.14);
+      }
+
+      // ---- The argument. Frame 0 already reads; then the two titles get marked.
+      ft("#hl-fg .hl-bg", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "power2.inOut" }, 0.4);
+      ft("#hl-fg .hl-tx", { color: cream }, { color: ink, duration: 0.15, ease: "none" }, 0.52);
+      ft("#hl-mat .hl-bg", { scaleX: 0 }, { scaleX: 1, duration: 0.3, ease: "power2.inOut" }, 0.75);
+      ft("#hl-mat .hl-tx", { color: cream }, { color: ink, duration: 0.15, ease: "none" }, 0.87);
+      tl.set("#th-r1", { opacity: 1 }, 1.45);
+      greyIn("#th-r1", 1.45);
+
+      // ---- The titles lift off the comment, everything else blurs away, the ground floods to paper.
+      ft(["#hl-fg", "#hl-mat"], { y: 0, scale: 1, boxShadow: `0px 0px 0px ${cream}` }, { y: -12, scale: 1.05, boxShadow: `8px 8px 0px ${cream}`, duration: 0.3, ease: "power3.out" }, 3.9);
+      tl.to(["#th-c1 .ct", "#th-label", "#th-r1"], { filter: "blur(15px)", opacity: 0, duration: 0.3, ease: "power2.in" }, 3.95);
+      ft("#cf-ink", { clipPath: "inset(0% 0 0% 0)" }, { clipPath: "inset(0% 0 100% 0)", duration: 0.45, ease: "power3.inOut" }, 4.2);
+
+      // ---- Each title becomes its poster card and lands in the matchup.
+      ["fg", "mat"].forEach((k) => {
+        const sel = "#cf-" + k;
+        ft(sel, Object.assign({ opacity: 0, filter: "blur(10px)" }, start(k)), { opacity: 1, duration: 0.12, ease: "none" }, 4.3);
+        ft(sel, start(k), { x: k === "fg" ? 0 : 180.85, y: 0, scale: 1, duration: 0.55, ease: "power3.inOut" }, 4.3);
+        ft(sel, { filter: "blur(10px)" }, { filter: "blur(0px)", duration: 0.55, ease: "power2.out" }, 4.3);
+      });
+      tl.to(["#hl-fg", "#hl-mat"], { opacity: 0, duration: 0.12, ease: "none" }, 4.32);
+
+      // ---- The phone builds around the cards: round 3 of 10.
+      ft("#cf-phone", { opacity: 0, scale: 1.04 }, { opacity: 1, scale: 1, duration: 0.45, ease: "expo.out" }, 4.95);
+      ft("#cf-vs", { opacity: 0, scale: 1.3 }, { opacity: 1, scale: 1, duration: 0.18, ease: "power4.out" }, 5.2);
+      [9, 8, 7, 6].forEach((n, i) => txt("#cf-timer", "0:0" + n, 6.4 + i));
+      ft("#cf-l1 .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.067, ease: "power2.out" }, 5.6);
+      wordsOut("#cf-l1", 9.65);
+
+      touch(1134, 618, 9.85);
+      tl.to("#cf-fg", { x: 2, y: 2, boxShadow: `0px 0px 0px ${ink}`, duration: 0.08, ease: "power2.out" }, 9.85);
+      tl.to("#cf-fg", { x: 0, y: 0, boxShadow: `3px 3px 0px ${ink}`, duration: 0.14, ease: "power2.out" }, 9.95);
+
+      // ---- The reveal: right, by 0.1.
+      const R = 10.1;
+      tl.to("#cf-fg", { backgroundColor: success, duration: 0.15, ease: "none" }, R);
+      tl.set(["#cf-fg", "#cf-mat"], { minHeight: HS }, R);
+      tl.set("#cf-r-fg", { display: "flex" }, R);
+      txt("#cf-status", "That’s right.", R);
+      txt("#cf-pts", "52", R);
+      tl.set("#cf-d3", { attr: { class: "passed" } }, R);
+      tl.set("#cf-timer", { opacity: 0 }, R);
+      tl.set("#cf-next", { opacity: 1 }, R);
+
+      // Punch in on the rating strip, hold, pull back.
+      ft("#cf-cam", { scale: 1, x: 0, y: 0 }, { scale: 2.3, x: -174, y: -393, transformOrigin: "1134px 933px", duration: 0.5, ease: "power2.inOut" }, 10.75);
+      tl.to("#cf-cam", { scale: 1, x: 0, y: 0, duration: 0.5, ease: "power2.inOut" }, 12.85);
+      wordsIn("#cf-l2", 13.35);
+      wordsOut("#cf-l2", 15.35);
+
+      // ---- The green card is carried back into the thread as the reply's attachment.
+      const B = 15.6;
+      tl.to(["#cf-phone", "#cf-mat", "#cf-vs"], { opacity: 0, filter: "blur(8px)", duration: 0.25, ease: "power2.in" }, B);
+      tl.to("#cf-fg", { x: -511.5, y: -99.7, scale: 0.7, duration: 0.6, ease: "power3.inOut" }, B);
+      tl.to("#cf-fg", { filter: "blur(6px)", duration: 0.3, ease: "power2.in" }, B);
+      tl.to("#cf-fg", { filter: "blur(0px)", duration: 0.3, ease: "power2.out" }, B + 0.3);
+      ft("#cf-ink", { clipPath: "inset(100% 0 0% 0)" }, { clipPath: "inset(0% 0 0% 0)", duration: 0.45, ease: "power3.inOut" }, B + 0.05);
+      ft("#th2", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out" }, B + 0.5);
+      tl.set(["#th2-r2 .w", "#th2-r3 .w", "#th2-r4 .w", "#th2-r3", "#th2-r4"], { opacity: 0 }, B + 0.49);
+      tl.set("#th2-r3", { opacity: 1 }, 17.8);
+      tl.set("#th2-r4", { opacity: 1 }, 18.8);
+      greyIn("#th2-r2", 16.3);
+      greyIn("#th2-r3", 17.8);
+      greyIn("#th2-r4", 18.8);
+
+      // ---- The claim.
+      tl.to(["#th2", "#cf-fg"], { opacity: 0, filter: "blur(10px)", duration: 0.25, ease: "power2.in" }, 21.6);
+      wordsIn("#cf-claim", 21.9);
+      // No exit: the end card's paper wipe covers the claim.
+
+      window.__timelines["fight"] = tl;
+    })();
+  </script>
+</template>

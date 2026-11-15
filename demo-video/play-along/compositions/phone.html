@@ -1,0 +1,106 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; }
+    #ph-phone { left: 1029.75px; top: 79.4px; opacity: 0; }
+    #ph-thread { z-index: 1; opacity: 0; }
+    #ph-game { z-index: 2; }
+    #ph-game .matchup { height: 363px; }
+    #ph-game .movie { min-height: 363px; }
+    #ph-game .rating { display: flex; }
+    #ph-game .round-status { visibility: hidden; }
+    .ph-line { left: 120px; top: 360px; width: 820px; font-size: 100px; }
+    #ph-sub3 { left: 120px; top: 580px; width: 760px; }
+  </style>
+
+  <div id="root" data-composition-id="phone" data-width="1920" data-height="1080">
+    <div id="ph-phone" class="phone">
+      <div class="phone-screen">
+        <span class="phone-cam"></span>
+
+        <div id="ph-thread" class="placeholder">
+          <b>Placeholder</b>
+          <span>Screen recording: today&rsquo;s movie-rankr thread on Reddit</span>
+        </div>
+
+        <div id="ph-game" class="rk screen-game">
+          <div class="shell">
+            <header class="topbar">
+              <span class="brand"><span class="film-mark"><span></span></span>movie-rankr</span>
+              <time data-var-text="gameDate">November 14, 2026</time>
+            </header>
+            <main class="game">
+              <h1 class="headline">Which movie ranks higher?</h1>
+              <div class="progress">
+                <span>Round 3 of 10</span>
+                <span class="progress-track"><span class="passed"></span><span class="passed"></span><span class="missed"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span>
+                <span class="round-metrics"><span><b>36</b> pts</span></span>
+              </div>
+              <p class="round-status">Pick the movie with the higher IMDb rating.</p>
+              <div class="matchup">
+                <div class="movie">
+                  <span class="poster"><img src="assets/posters/tt0109830.webp" alt="" /></span>
+                  <span class="movie-info"><span class="movie-title">Forrest Gump</span><span class="movie-year">1994</span></span>
+                  <span class="rating"><span><strong>8.8</strong> / 10</span><span>Higher rating</span></span>
+                </div>
+                <div class="movie" style="left: 180.85px; background: var(--incorrect)">
+                  <span class="poster"><img src="assets/posters/tt0133093.webp" alt="" /></span>
+                  <span class="movie-info"><span class="movie-title">The Matrix</span><span class="movie-year">1999</span></span>
+                  <span class="rating"><span><strong>8.7</strong> / 10</span><span>Your pick</span></span>
+                </div>
+                <p class="matchup-result"><strong>Run over</strong><span>Your score: 36 of 200</span></p>
+              </div>
+              <p class="result">A new challenge starts at midnight UTC.</p>
+            </main>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="ph-l1" class="clip" data-start="0.9" data-duration="3.5" data-track-index="2">
+      <div class="film-line ph-line"><span class="w">Played</span> <span class="w">right</span> <span class="w">in</span><br /><span class="w">the</span> <span class="w">Reddit</span> <span class="w">post</span></div>
+    </div>
+    <div id="ph-l2" class="clip" data-start="4.6" data-duration="2.8" data-track-index="2">
+      <div class="film-line ph-line"><span class="w">Then</span> <span class="w">argue</span> <span class="w">in</span><br /><span class="w">today&rsquo;s</span> <span class="w">thread</span></div>
+    </div>
+    <div id="ph-l3" class="clip" data-start="7.6" data-duration="2.75" data-track-index="2">
+      <div class="film-line ph-line"><span class="w">A</span> <span class="w">new</span> <span class="w">lineup</span><br /><span class="w">every</span> <span class="w">midnight</span> <span class="w">UTC</span></div>
+      <p id="ph-sub3" class="film-sub"><span class="w">Same lineup for everyone in the subreddit</span></p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const ft = (sel, from, to, t) => tl.fromTo(sel, from, Object.assign({ immediateRender: false }, to), t);
+      const wordsIn = (sel, t) =>
+        ft(sel + " .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.067, ease: "power2.out" }, t);
+      const wordsOut = (sel, t) =>
+        tl.to(sel + " .w", { opacity: 0, filter: "blur(8px)", duration: 0.18, stagger: 0.03, ease: "power2.in" }, t);
+
+      // Pull back. At scale 1.59 (1.75 / 1.1) and this offset the phone's matchup sits exactly on the
+      // stage's matchup, so the cards hold still while the phone fades in, then the phone pulls back.
+      const AT = { scale: 1.59, x: -290, y: -80.4 };
+      gsap.set("#ph-phone", AT);
+      ft("#ph-phone", { opacity: 0 }, { opacity: 1, duration: 0.18, ease: "power1.out" }, 0);
+      ft("#ph-phone", AT, { scale: 1, x: 0, y: 0, duration: 0.7, ease: "power3.inOut" }, 0.3);
+
+      wordsIn("#ph-l1", 0.9);
+      wordsOut("#ph-l1", 4.15);
+
+      // The game sheet slides down to the thread, then comes back for the claim.
+      tl.set("#ph-thread", { opacity: 1 }, 4.3);
+      tl.to("#ph-game", { y: 900, duration: 0.35, ease: "power3.in" }, 4.3);
+      wordsIn("#ph-l2", 4.6);
+      wordsOut("#ph-l2", 7.15);
+      tl.to("#ph-game", { y: 0, duration: 0.5, ease: "expo.out" }, 7.3);
+      tl.set("#ph-thread", { opacity: 0 }, 7.8);
+
+      wordsIn("#ph-l3", 7.6);
+      wordsOut("#ph-l3", 10.05);
+
+      tl.to("#ph-phone", { y: 1150, duration: 0.35, ease: "power3.in" }, 10.0);
+
+      window.__timelines["phone"] = tl;
+    })();
+  </script>
+</template>

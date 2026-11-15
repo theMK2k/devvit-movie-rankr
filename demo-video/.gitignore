@@ -1,0 +1,3 @@
+# HyperFrames snapshots, check reports and render caches
+*/.hyperframes/
+*/renders/

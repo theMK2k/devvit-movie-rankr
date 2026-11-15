@@ -2,7 +2,7 @@ import './styles.css';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ALL_MOVIES, findChallengeMode } from '../shared/challenges.ts';
-import { ROUND_TIMER_MS, type ApiError, type GameView, type Guess } from '../shared/game.ts';
+import { ROUND_TIMER_MS, type ApiError, type GameView, type Guess, type Movie } from '../shared/game.ts';
 import { Action, Brand, ChallengeHeadline, Poster } from './ui.tsx';
 
 declare const __LOCAL_PLAYTEST__: boolean;
@@ -55,11 +55,13 @@ function Game() {
   const [pending, setPending] = useState(true);
   const [error, setError] = useState('');
   const [signedOut, setSignedOut] = useState(false);
+  const [transition, setTransition] = useState<{ kind: 'fade' } | { kind: 'slide'; outgoing: Movie }>();
+  const matchup = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const roundStatus = useRef<HTMLParagraphElement>(null);
   const shouldRestoreFocus = useRef(false);
 
-  const load = useCallback(async (focusHeading = false, reset = false) => {
+  const load = useCallback(async (focusHeading = false, reset = false, previousRound?: Extract<GameView, { phase: 'correct' }>) => {
     setPending(true);
     setError('');
     try {
@@ -70,6 +72,16 @@ function Game() {
           })
         : await requestView('challenge');
       shouldRestoreFocus.current = focusHeading;
+      const advancing = previousRound && challenge.phase === 'choose'
+        && challenge.day === previousRound.day && challenge.round === previousRound.round + 1
+        && challenge.movies[0].id === previousRound.winner;
+      if (advancing) {
+        const slide = previousRound.winner === previousRound.movies[1].id
+          && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        setTransition(slide ? { kind: 'slide', outgoing: previousRound.movies[0] } : { kind: 'fade' });
+      } else {
+        setTransition(undefined);
+      }
       setView(challenge);
       setSignedOut(false);
     } catch (error) {
@@ -135,6 +147,41 @@ function Game() {
   const mode = findChallengeMode(view?.mode) ?? ALL_MOVIES;
   const resultLabel = finished?.phase === 'won' ? 'Perfect run' : 'Run over';
 
+  async function nextRound() {
+    if (!correct || pending) return;
+    const row = matchup.current;
+    if (!row) {
+      await load(true);
+      return;
+    }
+
+    const [left, right] = row.querySelectorAll<HTMLElement>(':scope > .movie');
+    if (!left || !right) {
+      await load(true);
+      return;
+    }
+
+    setPending(true);
+    setError('');
+    const winnerOnRight = correct.winner === correct.movies[1].id;
+    const departing = winnerOnRight ? left : right;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (winnerOnRight && !reducedMotion) {
+      await load(true, false, correct);
+      return;
+    }
+    const exit = departing.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: reducedMotion ? 180 : 260, easing: 'ease-out', fill: 'forwards',
+    });
+
+    try {
+      await exit.finished.catch(() => undefined);
+      await load(true, false, correct);
+    } finally {
+      exit.cancel();
+    }
+  }
+
   return (
     <div className="shell">
       <header className="topbar">
@@ -168,7 +215,8 @@ function Game() {
               aria-hidden={finished ? true : undefined}>
               {correct ? 'That’s right.' : 'Pick the movie with the higher IMDb rating.'}
             </p>
-            <div className="matchup" aria-label="Movie matchup">
+            <div className="matchup" ref={matchup} aria-label="Movie matchup"
+              data-transition={view.phase === 'choose' ? transition?.kind : undefined}>
               {view.movies.map((movie, index) => {
                 const winner = revealed?.winner === movie.id;
                 const chosen = revealed?.choice === movie.id;
@@ -202,6 +250,16 @@ function Game() {
                   : <button key={movie.id} className="movie movie-choice" type="button"
                       disabled={pending} onClick={() => void choose(movie.id)}>{caption}</button>;
               })}
+              {view.phase === 'choose' && transition?.kind === 'slide' && (
+                <div className="movie movie-outgoing" aria-hidden="true" inert
+                  onAnimationEnd={() => setTransition(undefined)}>
+                  <Poster movie={transition.outgoing} />
+                  <span className="movie-info">
+                    <span className="movie-title">{transition.outgoing.title}</span>
+                    <span className="movie-year">{transition.outgoing.year}</span>
+                  </span>
+                </div>
+              )}
               {finished ? (
                 <p className="matchup-result" ref={roundStatus} tabIndex={-1}>
                   <strong>{resultLabel}</strong>
@@ -211,7 +269,7 @@ function Game() {
             </div>
             {correct && (
               <div className="result">
-                <Action onClick={() => void load(true)} disabled={pending}>Next round</Action>
+                <Action onClick={() => void nextRound()} disabled={pending}>Next round</Action>
               </div>
             )}
             {finished && <p className="result">A new challenge starts at midnight UTC.</p>}

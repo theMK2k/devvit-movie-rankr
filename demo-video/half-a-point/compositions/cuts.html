@@ -1,0 +1,268 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; }
+    #hp-ground { position: absolute; inset: 0; background: var(--ink); }
+    #hp-paper { position: absolute; inset: 0; background: var(--paper); clip-path: inset(100% 0 0 0); }
+
+    /* Opener */
+    .op { position: absolute; left: 0; width: 1920px; text-align: center; font-family: var(--display); font-weight: 800; text-transform: uppercase; }
+    #op-top { top: 120px; font-size: 72px; line-height: 1; letter-spacing: -0.01em; color: var(--yellow); }
+    #op-big { top: 170px; font-size: 760px; line-height: 0.95; letter-spacing: -0.03em; color: var(--cream); }
+    #op-bot { top: 880px; font-size: 72px; line-height: 1; letter-spacing: -0.01em; color: var(--yellow); }
+
+    /* Pairs: the app's card at poster size, hard 10 px shadows. */
+    .pair { position: absolute; inset: 0; opacity: 0; }
+    .pair-head {
+      position: absolute; left: 0; top: 64px; width: 1920px; margin: 0; text-align: center;
+      font: 800 92px/1 var(--display); letter-spacing: -0.028em; text-transform: uppercase; color: var(--ink);
+    }
+    .pair-head .cat { color: var(--category); text-transform: none; }
+    .on-ink .pair-head { color: var(--cream); }
+    .on-ink .pair-head .cat { color: var(--yellow); }
+    .bigcard {
+      position: absolute; top: 205px; width: 380px; display: flex; flex-direction: column;
+      padding: 10px 10px 14px; background: var(--cream); border: 3px solid var(--ink); box-shadow: 10px 10px 0 var(--ink);
+    }
+    .on-ink .bigcard { box-shadow: 10px 10px 0 var(--cream); }
+    .bigcard.l { left: 440px; }
+    .bigcard.r { left: 1100px; }
+    .bigcard img { display: block; width: 354px; height: 531px; object-fit: cover; }
+    .bigcard .t { margin-top: 14px; font: 800 44px/1 var(--display); color: var(--ink); }
+    .bigcard .y { margin-top: 6px; font: 500 30px/1.2 var(--body); color: var(--muted); }
+    .tag {
+      position: absolute; top: 410px; padding: 4px 20px 2px; background: var(--cream); border: 3px solid var(--ink);
+      box-shadow: 6px 6px 0 var(--ink); font: 800 104px/1 var(--display); letter-spacing: -0.02em; color: var(--ink); opacity: 0;
+    }
+    .l .tag { left: -34px; rotate: -5deg; }
+    .r .tag { right: -34px; rotate: 5deg; }
+
+    /* The app's vs square carries the gap. */
+    #hp-vs {
+      position: absolute; left: 885px; top: 405px; width: 150px; height: 150px; display: grid; place-items: center;
+      background: var(--ink); rotate: -8deg; opacity: 0;
+    }
+    #hp-gap { font: 800 84px/1 var(--display); letter-spacing: -0.02em; color: var(--cream); }
+
+    /* The clock */
+    .sec { position: absolute; inset: 0; opacity: 0; }
+    .mega { position: absolute; left: 0; width: 1920px; text-align: center; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: -0.03em; }
+    #ck-title { top: 120px; font-size: 230px; line-height: 0.9; color: var(--cream); }
+    #ck-label { position: absolute; left: 260px; top: 470px; font: 500 46px/1 var(--body); color: var(--cream); }
+    #ck-val { position: absolute; left: 1360px; width: 300px; top: 400px; text-align: right; font: 800 130px/1 var(--display); color: var(--yellow); }
+    #ck-bar { position: absolute; left: 260px; top: 550px; width: 1400px; height: 130px; border: 5px solid var(--cream); }
+    #ck-fill { position: absolute; inset: 0; background: var(--yellow); transform-origin: 0 50%; }
+    #ck-note { position: absolute; left: 0; top: 740px; width: 1920px; text-align: center; font: 500 50px/1.3 var(--body); color: var(--cream); }
+    #pf-num { top: 90px; font-size: 600px; line-height: 0.95; color: var(--yellow); }
+    #pf-line { top: 760px; font-size: 96px; line-height: 1; color: var(--cream); }
+    #r1-line { top: 300px; font-size: 200px; line-height: 0.92; color: var(--ink); }
+    #r2-title { top: 230px; font-size: 260px; line-height: 0.92; color: var(--ink); }
+    #r2-roll { position: absolute; left: 0; top: 560px; width: 1920px; height: 170px; text-align: center; font: 800 150px/1.1 var(--display); color: var(--category); }
+    .w { display: inline-block; }
+  </style>
+
+  <div id="root" data-composition-id="cuts" data-width="1920" data-height="1080">
+    <div id="hp-ground"></div>
+    <div id="hp-paper"></div>
+
+    <div id="op" class="sec" style="opacity: 1">
+      <p id="op-top" class="op">Every matchup is within</p>
+      <p id="op-big" class="op">0.5</p>
+      <p id="op-bot" class="op">IMDb points</p>
+    </div>
+
+      <div id="p1" class="pair on-paper">
+        <h2 class="pair-head">Which <span class="cat">1980s</span> movie ranks higher?</h2>
+        <div id="p1-l" class="bigcard l">
+          <img src="assets/posters/tt0095953.webp" alt="" />
+          <span class="t">Rain Man</span><span class="y">1988</span>
+          <span id="p1-l-tag" class="tag">8.0</span>
+        </div>
+        <div id="p1-r" class="bigcard r">
+          <img src="assets/posters/tt0096874.webp" alt="" />
+          <span class="t">Back to the Future Part II</span><span class="y">1989</span>
+          <span id="p1-r-tag" class="tag">7.8</span>
+        </div>
+      </div>
+      <div id="p2" class="pair on-ink">
+        <h2 class="pair-head">Which <span class="cat">HORROR</span> movie ranks higher?</h2>
+        <div id="p2-l" class="bigcard l">
+          <img src="assets/posters/tt4972582.webp" alt="" />
+          <span class="t">Split</span><span class="y">2017</span>
+          <span id="p2-l-tag" class="tag">7.3</span>
+        </div>
+        <div id="p2-r" class="bigcard r">
+          <img src="assets/posters/tt0816711.webp" alt="" />
+          <span class="t">World War Z</span><span class="y">2013</span>
+          <span id="p2-r-tag" class="tag">7.0</span>
+        </div>
+      </div>
+      <div id="p3" class="pair on-yellow">
+        <h2 class="pair-head">Which <span class="cat">ANIMATION</span> movie ranks higher?</h2>
+        <div id="p3-l" class="bigcard l">
+          <img src="assets/posters/tt0317705.webp" alt="" />
+          <span class="t">The Incredibles</span><span class="y">2004</span>
+          <span id="p3-l-tag" class="tag">8.0</span>
+        </div>
+        <div id="p3-r" class="bigcard r">
+          <img src="assets/posters/tt0382932.webp" alt="" />
+          <span class="t">Ratatouille</span><span class="y">2007</span>
+          <span id="p3-r-tag" class="tag">8.1</span>
+        </div>
+      </div>
+      <div id="p4" class="pair on-paper">
+        <h2 class="pair-head">Which <span class="cat">1990s</span> movie ranks higher?</h2>
+        <div id="p4-l" class="bigcard l">
+          <img src="assets/posters/tt0120338.webp" alt="" />
+          <span class="t">Titanic</span><span class="y">1997</span>
+          <span id="p4-l-tag" class="tag">8.0</span>
+        </div>
+        <div id="p4-r" class="bigcard r">
+          <img src="assets/posters/tt0120382.webp" alt="" />
+          <span class="t">The Truman Show</span><span class="y">1998</span>
+          <span id="p4-r-tag" class="tag">8.2</span>
+        </div>
+      </div>
+      <div id="p5" class="pair on-yellow">
+        <h2 class="pair-head">Which <span class="cat">COMEDY</span> movie ranks higher?</h2>
+        <div id="p5-l" class="bigcard l">
+          <img src="assets/posters/tt1431045.webp" alt="" />
+          <span class="t">Deadpool</span><span class="y">2016</span>
+          <span id="p5-l-tag" class="tag">8.0</span>
+        </div>
+        <div id="p5-r" class="bigcard r">
+          <img src="assets/posters/tt2278388.webp" alt="" />
+          <span class="t">The Grand Budapest Hotel</span><span class="y">2014</span>
+          <span id="p5-r-tag" class="tag">8.1</span>
+        </div>
+      </div>
+      <div id="p6" class="pair on-ink">
+        <h2 class="pair-head">Which <span class="cat">WAR</span> movie ranks higher?</h2>
+        <div id="p6-l" class="bigcard l">
+          <img src="assets/posters/tt2084970.webp" alt="" />
+          <span class="t">The Imitation Game</span><span class="y">2014</span>
+          <span id="p6-l-tag" class="tag">8.0</span>
+        </div>
+        <div id="p6-r" class="bigcard r">
+          <img src="assets/posters/tt0416449.webp" alt="" />
+          <span class="t">300</span><span class="y">2007</span>
+          <span id="p6-r-tag" class="tag">7.6</span>
+        </div>
+      </div>
+
+    <div id="hp-vs"><span id="hp-gap">0.5</span></div>
+
+    <div id="clock" class="sec">
+      <p id="ck-title" class="mega">10 seconds</p>
+      <p id="ck-label">Speed bonus</p>
+      <p id="ck-val">+<span id="ck-num">10</span></p>
+      <div id="ck-bar"><div id="ck-fill"></div></div>
+      <p id="ck-note"><span class="w">Minus</span> <span class="w">2</span> <span class="w">points</span> <span class="w">every</span> <span class="w">2</span> <span class="w">seconds.</span> <span class="w">Faster</span> <span class="w">picks</span> <span class="w">score</span> <span class="w">more.</span></p>
+    </div>
+
+    <div id="perfect" class="sec">
+      <p id="pf-num" class="mega">200</p>
+      <p id="pf-line" class="mega"><span class="w">Points</span> <span class="w">for</span> <span class="w">a</span> <span class="w">perfect</span> <span class="w">run</span></p>
+    </div>
+
+    <div id="rules1" class="sec">
+      <p id="r1-line" class="mega"><span class="w">One</span> <span class="w">run</span> <span class="w">per</span><br /><span class="w">challenge,</span><br /><span class="w">per</span> <span class="w">day</span></p>
+    </div>
+
+    <div id="rules2" class="sec">
+      <p id="r2-title" class="mega">21 challenges</p>
+      <p id="r2-roll"><span id="r2-name">1980s</span></p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const css = getComputedStyle(document.documentElement);
+      const C = (k) => css.getPropertyValue("--" + k).trim();
+      const COL = { ink: C("ink"), paper: C("paper"), yellow: C("yellow"), cream: C("cream") };
+
+      const tl = gsap.timeline({ paused: true });
+      const ft = (sel, from, to, t) => tl.fromTo(sel, from, Object.assign({ immediateRender: false }, to), t);
+      const txt = (sel, v, t) => tl.set(sel, { textContent: v }, t);
+      const stamp = (sel, t, s = 1.35) =>
+        ft(sel, { opacity: 0, scale: s }, { opacity: 1, scale: 1, duration: 0.12, ease: "power4.out" }, t);
+      const ground = (name, t) => tl.set("#hp-ground", { backgroundColor: COL[name] }, t);
+      const show = (sel, t) => tl.set(sel, { opacity: 1 }, t);
+      const hide = (sel, t) => tl.set(sel, { opacity: 0 }, t);
+
+      // ---- Opener: 0.5 on ink. On beat 3 it shrinks into the vs square while paper wipes up.
+      tl.to(["#op-top", "#op-bot"], { opacity: 0, filter: "blur(8px)", duration: 0.15, ease: "power2.in" }, 1.5);
+      tl.to("#op-big", { scale: 0.11, y: -60, duration: 0.4, ease: "power3.inOut" }, 1.5);
+      ft("#hp-paper", { clipPath: "inset(100% 0 0 0)" }, { clipPath: "inset(0% 0 0 0)", duration: 0.4, ease: "power3.inOut" }, 1.5);
+      tl.to("#op-big", { color: COL.ink, duration: 0.2, ease: "none" }, 1.6);
+      ft("#hp-vs", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.15, ease: "power4.out" }, 1.8);
+      hide("#op", 1.92);
+
+      // ---- Six real pairs, every one within half a point. Hard cuts on the downbeat.
+      const pairs = [
+        { id: "p1", ground: "paper", gap: "0.2", t0: 2.0, tr: 2.5, tg: 3.0 },
+        { id: "p2", ground: "ink", gap: "0.3", t0: 4.0, tr: 4.5, tg: 5.0 },
+        { id: "p3", ground: "yellow", gap: "0.1", t0: 6.0, tr: 6.3, tg: 6.35 },
+        { id: "p4", ground: "paper", gap: "0.2", t0: 7.0, tr: 7.3, tg: 7.35 },
+        { id: "p5", ground: "yellow", gap: "0.1", t0: 8.0, tr: 8.3, tg: 8.35 },
+        { id: "p6", ground: "ink", gap: "0.4", t0: 9.0, tr: 9.3, tg: 9.35 }
+      ];
+      const VS = {
+        paper: { bg: COL.ink, fg: COL.cream, hit: COL.yellow },
+        yellow: { bg: COL.ink, fg: COL.cream, hit: COL.yellow },
+        ink: { bg: COL.yellow, fg: COL.ink, hit: COL.ink },
+      };
+      pairs.forEach((p, i) => {
+        if (i > 0) { hide("#" + pairs[i - 1].id, p.t0); ground(p.ground, p.t0); hide("#hp-paper", p.t0); }
+        show("#" + p.id, p.t0);
+        const v = VS[p.ground];
+        tl.set("#hp-vs", { backgroundColor: v.bg }, p.t0);
+        tl.set("#hp-gap", { color: v.fg }, p.t0);
+        txt("#hp-gap", "0.5", p.t0);
+        const slow = i < 2;
+        ft("#" + p.id + "-l", { x: -1300 }, { x: 0, duration: 0.3, ease: "expo.out" }, p.t0);
+        ft("#" + p.id + "-r", { x: 1300 }, { x: 0, duration: 0.3, ease: "expo.out" }, p.t0 + (slow ? 0.08 : 0.04));
+        stamp("#" + p.id + "-l-tag", p.tr);
+        stamp("#" + p.id + "-r-tag", p.tr + 0.06);
+        // The gap rolls down from 0.5 and lands.
+        const steps = [];
+        for (let g = 4; g >= Math.round(parseFloat(p.gap) * 10); g--) steps.push("0." + g);
+        const step = slow ? 0.08 : 0.05;
+        steps.forEach((s, k) => txt("#hp-gap", s, p.tg + step * k));
+        const land = p.tg + step * (steps.length - 1);
+        tl.set("#hp-gap", { color: v.hit }, land);
+        ft("#hp-vs", { scale: 1.25 }, { scale: 1, duration: 0.14, ease: "power4.out" }, land);
+      });
+
+      // ---- The clock (10.0): 10 seconds, the bonus bar chopped on every beat.
+      hide("#p6", 10); hide("#hp-vs", 10); ground("ink", 10);
+      show("#clock", 10);
+      stamp("#ck-title", 10.0, 1.2);
+      ft(["#ck-label", "#ck-bar", "#ck-val"], { opacity: 0 }, { opacity: 1, duration: 0.1, ease: "none" }, 10.5);
+      ft("#ck-note .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.067, ease: "power2.out" }, 10.5);
+      [["8", 0.8], ["6", 0.6], ["4", 0.4], ["2", 0.2], ["0", 0]].forEach(([label, sx], k) => {
+        const t = 11.0 + 0.5 * k;
+        tl.to("#ck-fill", { scaleX: sx, duration: 0.08, ease: "power4.out" }, t);
+        txt("#ck-num", label, t);
+        ft("#ck-val", { scale: 1.2 }, { scale: 1, duration: 0.12, ease: "power4.out" }, t);
+      });
+
+      // ---- 200 points for a perfect run (14.0).
+      hide("#clock", 14); show("#perfect", 14);
+      stamp("#pf-num", 14.0, 1.3);
+      ft("#pf-line .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.067, ease: "power2.out" }, 14.5);
+
+      // ---- One run per challenge, per day (16.0), on paper.
+      hide("#perfect", 16); ground("paper", 16); show("#rules1", 16);
+      ft("#r1-line .w", { opacity: 0, scale: 1.3 }, { opacity: 1, scale: 1, duration: 0.12, stagger: 0.25, ease: "power4.out" }, 16);
+
+      // ---- 21 challenges (18.0); the category rolls and lands on All Movies.
+      hide("#rules1", 18); show("#rules2", 18);
+      stamp("#r2-title", 18.0, 1.2);
+      const names = ['1980s', 'Horror', 'Animation', 'Science Fiction', '2010s', 'Comedy', 'War', 'Romance', '1990s', 'Thriller', 'Fantasy', '2000s', 'Crime', 'Family', 'All Movies'];
+      names.forEach((n, k) => txt("#r2-name", n, 18.3 + 0.1 * k));
+      ft("#r2-name", { scale: 1.2 }, { scale: 1, duration: 0.14, ease: "power4.out" }, 18.3 + 0.1 * (names.length - 1));
+
+      window.__timelines["cuts"] = tl;
+    })();
+  </script>
+</template>

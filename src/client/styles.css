@@ -113,12 +113,13 @@ h1 {
 .progress-track > [data-step="missed"] { background: var(--miss); }
 
 .matchup {
+  --matchup-gap: clamp(16px, 5vw, 36px);
   width: min(100%, 33rem);
   container-type: inline-size;
   margin-inline: auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(16px, 5vw, 36px);
+  gap: var(--matchup-gap);
   position: relative;
 }
 
@@ -134,6 +135,40 @@ h1 {
 }
 
 .movie-choice { cursor: pointer; }
+.matchup[data-transition] > .movie-choice:where(:nth-child(2)) { animation: movie-enter 280ms ease-out; }
+
+.movie-outgoing { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .matchup[data-transition="slide"] { overflow: clip; overflow-clip-margin: 4px; }
+
+  .matchup[data-transition="slide"] > .movie-choice {
+    animation: movie-slide 440ms ease-in-out;
+  }
+
+  .movie-outgoing {
+    display: flex;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: calc((100% - var(--matchup-gap)) / 2);
+    pointer-events: none;
+    animation: movie-slide-out 440ms ease-in-out both;
+  }
+}
+
+@keyframes movie-slide {
+  from { transform: translateX(calc(100% + var(--matchup-gap))); }
+  to { transform: translateX(0); }
+}
+
+@keyframes movie-slide-out {
+  to { transform: translateX(calc(-100% - var(--matchup-gap))); }
+}
+
+@keyframes movie-enter {
+  from { opacity: 0; }
+}
+
 .movie-choice:disabled { cursor: progress; }
 .movie-choice:not(:disabled):hover { background: var(--yellow); }
 .movie-choice:not(:disabled):active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }

@@ -1,0 +1,110 @@
+<!doctype html>
+<html
+  lang="en"
+  data-resolution="landscape"
+  data-composition-variables='[
+    {"id":"paper","type":"color","label":"Paper (ground)","default":"#e9dfcb"},
+    {"id":"cream","type":"color","label":"Cream (cards)","default":"#f8f1e4"},
+    {"id":"ink","type":"color","label":"Ink","default":"#211c18"},
+    {"id":"muted","type":"color","label":"Muted text","default":"#5d5146"},
+    {"id":"rule","type":"color","label":"Rule","default":"#8c7d6b"},
+    {"id":"line","type":"color","label":"Line","default":"#baac96"},
+    {"id":"yellow","type":"color","label":"Accent yellow","default":"#f9e458"},
+    {"id":"success","type":"color","label":"Correct","default":"#b9dd9c"},
+    {"id":"incorrect","type":"color","label":"Incorrect","default":"#f4b5af"},
+    {"id":"miss","type":"color","label":"Miss","default":"#953d28"},
+    {"id":"category","type":"color","label":"Category","default":"#205b57"},
+    {"id":"gameDate","type":"string","label":"Date in the game header","default":"November 14, 2026"},
+    {"id":"endLine","type":"string","label":"End card line","default":"A daily game on Reddit"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>movie-rankr: Half a Point</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="assets/rankr.css" />
+    <style>
+      @font-face {
+        font-family: "Barlow Condensed";
+        src: url("assets/fonts/barlow-condensed-latin-800-normal.woff2") format("woff2");
+        font-weight: 800;
+        font-style: normal;
+      }
+      @font-face {
+        font-family: "Newsreader";
+        src: url("assets/fonts/newsreader-latin-wght-normal.woff2") format("woff2");
+        font-weight: 200 800;
+        font-style: normal;
+      }
+      :root {
+        --paper: #e9dfcb;
+        --cream: #f8f1e4;
+        --ink: #211c18;
+        --muted: #5d5146;
+        --rule: #8c7d6b;
+        --line: #baac96;
+        --yellow: #f9e458;
+        --success: #b9dd9c;
+        --incorrect: #f4b5af;
+        --miss: #953d28;
+        --category: #205b57;
+        --poster-fallback: #d1bda1;
+        --display: "Barlow Condensed", "League Gothic", sans-serif;
+        --body: "Newsreader", "EB Garamond", serif;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--paper);
+      }
+      #root { position: relative; width: 100%; height: 100%; background: var(--paper); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="41" data-width="1920" data-height="1080">
+      <div
+        id="cuts"
+        data-composition-id="cuts"
+        data-composition-src="compositions/cuts.html"
+        data-start="0"
+        data-duration="21"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 1"
+      ></div>
+      <div
+        id="calm"
+        data-composition-id="calm"
+        data-composition-src="compositions/calm.html"
+        data-start="21"
+        data-duration="13"
+        data-track-index="2"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 2"
+      ></div>
+      <div
+        id="endcard"
+        data-composition-id="endcard"
+        data-composition-src="compositions/endcard.html"
+        data-start="34"
+        data-duration="7"
+        data-track-index="3"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 3"
+      ></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>
