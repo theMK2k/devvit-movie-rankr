@@ -20,11 +20,12 @@ export type GameView = {
   score: number;
   points: number;
   maxPoints: number;
+  secondChanceRound?: number;
   movies: [Movie, Movie];
 } & (
   | { phase: 'choose'; elapsedMs?: number }
   | {
-      phase: 'correct';
+      phase: 'correct' | 'second-chance';
       choice: string;
       winner: string;
       gap: number;

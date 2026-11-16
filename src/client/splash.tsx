@@ -103,7 +103,7 @@ function Splash() {
         </div>
         <dialog className="splash-rules" ref={rules} aria-labelledby="rules-title">
           <h2 id="rules-title">How to play</h2>
-          <p>Survive 10 rounds by picking the movie with the higher IMDb rating. Earn 10 points per correct pick, plus up to 10 bonus points for answering quickly.</p>
+          <p>Survive 10 rounds by picking the movie with the higher IMDb rating. Earn 10 points per correct pick, plus up to 10 bonus points for answering quickly. Your first miss gives you a second chance. Correct picks after that earn half points, and a second miss ends your run.</p>
           <form method="dialog">
             <button className="action" autoFocus>Close</button>
           </form>

@@ -158,7 +158,11 @@ export function gameRoutes(
     if (started === undefined) {
       return c.json<ApiError>({ message: 'Reload the matchup to start its timer.' }, 409);
     }
-    const answer: Answer = { movieId: guess.movieId, elapsedMs: Math.max(0, submittedAt.getTime() - Number(started)) };
+    const answer: Answer = {
+      movieId: guess.movieId,
+      elapsedMs: Math.max(0, submittedAt.getTime() - Number(started)),
+      secondChanceEnabled: true,
+    };
     await store.set(key, JSON.stringify(answer), { nx: true, expiration: expiresAfterChallenge(day) });
     const saved = await store.get(key);
     if (!saved) throw new Error('The answer could not be saved.');

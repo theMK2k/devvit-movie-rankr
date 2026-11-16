@@ -8,7 +8,7 @@ const MAX_RATING_GAP_TENTHS = 5;
 const MAX_DEFENSES = 3;
 const FINAL_ROUNDS = 3;
 
-export type Answer = { movieId: string; elapsedMs?: number };
+export type Answer = { movieId: string; elapsedMs?: number; secondChanceEnabled?: true };
 
 function roundPoints(elapsedMs = ROUND_TIMER_MS) {
   const remainingMs = Math.max(0, ROUND_TIMER_MS - elapsedMs);
@@ -91,11 +91,13 @@ export function gameView(
   const maxPoints = total * roundPoints(0);
   let incumbent = lineup[0]!;
   let points = 0;
+  let score = 0;
+  let secondChanceRound: number | undefined;
 
   for (let round = 1; round <= total; round++) {
     const challenger = lineup[round]!;
     const movies: [Movie, Movie] = [publicMovie(incumbent), publicMovie(challenger)];
-    const base = { day, mode, round, total, score: round - 1, points, maxPoints, movies };
+    const base = { day, mode, round, total, score, points, maxPoints, movies, secondChanceRound };
     const answer = answers[round - 1];
 
     if (!answer) return { ...base, phase: 'choose' };
@@ -104,18 +106,26 @@ export function gameView(
     const winner = incumbent.rating > challenger.rating ? incumbent : challenger;
     const correct = choice === winner.id;
 
-    if (correct) points += roundPoints(answer.elapsedMs);
-    const result = { ...base, score: correct ? round : base.score, points, choice, winner: winner.id };
-    if (!correct || round === total) {
+    // Previously saved misses already ended their runs.
+    const useSecondChance = !correct && answer.secondChanceEnabled && secondChanceRound === undefined;
+    if (correct) {
+      score++;
+      points += roundPoints(answer.elapsedMs) / (secondChanceRound === undefined ? 1 : 2);
+    } else if (useSecondChance) {
+      secondChanceRound = round;
+    }
+    const result = { ...base, score, points, secondChanceRound, choice, winner: winner.id };
+    const lost = !correct && !useSecondChance;
+    if (lost || round === total) {
       return {
         ...result,
-        phase: correct ? 'won' : 'lost',
+        phase: lost ? 'lost' : 'won',
         ratings: [incumbent.rating, challenger.rating],
       };
     }
     if (round === revealRound) {
       const gap = Math.round(Math.abs(incumbent.rating - challenger.rating) * 10) / 10;
-      return { ...result, phase: 'correct', gap };
+      return { ...result, phase: correct ? 'correct' : 'second-chance', gap };
     }
     incumbent = winner;
   }

@@ -91,12 +91,13 @@ test('legacy and explicit All Movies posts share saved progress while themed pos
   const legacyLineup = movies.slice(0, 2);
   const game = fixture({
     'movie-rankr:imdb:lineup:2026-11-13': JSON.stringify(legacyLineup),
+    'movie-rankr:imdb:answer:2026-11-13:t2_player:1': JSON.stringify({
+      movieId: legacyLineup[1]!.id, elapsedMs: 0,
+    }),
   });
-  const legacy = await game.load();
-  assert.equal(legacy.mode, 'all');
-  assert.deepEqual(legacy.movies.map(({ id }) => id), legacyLineup.map(({ id }) => id));
-  await game.submit(options(legacy).loser);
   const loss = await game.load();
+  assert.equal(loss.mode, 'all');
+  assert.deepEqual(loss.movies.map(({ id }) => id), legacyLineup.map(({ id }) => id));
   assert.equal(loss.phase, 'lost');
 
   game.setPostMode('genre-horror');
@@ -163,7 +164,7 @@ test('correct picks retain the winner and earn base and bonus points through the
     if (result.phase === 'correct') {
       assert.equal('ratings' in result, false);
       assert.equal(result.gap, Number(Math.abs(left! - right!).toFixed(1)));
-    } else {
+    } else if (result.phase === 'won') {
       assert.deepEqual(result.ratings, [left, right]);
     }
     assert.equal(result.score, round);
@@ -228,7 +229,7 @@ test('saved picks from before the timer still earn base points', async () => {
   assert.equal(view.maxPoints, 20);
 });
 
-test('the first saved answer wins across tabs and a loss cannot be replayed', async () => {
+test('the first saved answer wins across tabs and the second chance survives reloads', async () => {
   const game = fixture();
   const start = await game.load();
   const { loser, winner } = options(start);
@@ -239,13 +240,62 @@ test('the first saved answer wins across tabs and a loss cannot be replayed', as
   const responses = await Promise.all([game.submit(loser), game.submit(winner)]);
   const first: GameView = await responses[0].json();
   const second: GameView = await responses[1].json();
-  assert.equal(first.phase, 'lost');
-  assert.deepEqual(first.ratings, start.movies.map((movie) => rating(movie.id)));
+  assert.equal(first.phase, 'second-chance');
+  assert.equal(first.secondChanceRound, 1);
+  assert.equal('ratings' in first, false);
   assert.equal(first.score, 0);
   assert.equal(first.points, 0);
   assert.deepEqual(second, first);
-  assert.deepEqual(await game.load(), first);
   assert.deepEqual(await (await game.submit(winner)).json(), first);
+
+  const next = await game.load();
+  assert.equal(next.phase, 'choose');
+  assert.equal(next.round, 2);
+  assert.equal(next.secondChanceRound, 1);
+  assert.equal(next.movies[0].id, winner.movieId);
+  const loss: GameView = await (await game.submit(options(next).loser)).json();
+  assert.equal(loss.phase, 'lost');
+  assert.deepEqual(await game.load(), loss);
+  assert.deepEqual(await (await game.submit(options(next).winner)).json(), loss);
+});
+
+test('only later correct guesses earn half points, including half the speed bonus', async () => {
+  const game = fixture();
+  const start = Date.parse('2026-11-13T12:00:00Z');
+  game.setTime(new Date(start).toISOString());
+  let view = await game.load();
+  await game.submit(options(view).winner);
+  view = await game.load();
+  const miss: GameView = await (await game.submit(options(view).loser)).json();
+  assert.equal(miss.phase, 'second-chance');
+  assert.equal(miss.points, 20);
+  assert.equal(miss.score, 1);
+
+  view = await game.load();
+  game.setTime(new Date(start + 4000).toISOString());
+  const quick: GameView = await (await game.submit(options(view).winner)).json();
+  assert.equal(quick.points, 28);
+  assert.equal(quick.score, 2);
+  view = await game.load();
+  game.setTime(new Date(start + 14000).toISOString());
+  const slow: GameView = await (await game.submit(options(view).winner)).json();
+  assert.equal(slow.points, 33);
+  assert.equal(slow.score, 3);
+});
+
+test('a first miss on the last round completes the challenge at its earned score', async () => {
+  const game = fixture();
+  let view = await game.load();
+  for (let round = 1; round < view.total; round++) {
+    await game.submit(options(view).winner);
+    view = await game.load();
+  }
+  const result: GameView = await (await game.submit(options(view).loser)).json();
+  assert.equal(result.phase, 'won');
+  assert.equal(result.secondChanceRound, 10);
+  assert.equal(result.score, 9);
+  assert.equal(result.points, 180);
+  assert.deepEqual(await game.load(), result);
 });
 
 test('players share a lineup, progress is separate, and stale guesses cannot cross UTC midnight', async () => {
@@ -304,6 +354,9 @@ test('launch progress uses the current player and post without starting the time
     assert.deepEqual(await progress(), empty);
     view = await game.load();
   }
+  assert.equal((await game.submit(options(view).loser)).status, 200);
+  assert.deepEqual(await progress(), empty);
+  view = await game.load();
   assert.equal((await game.submit(options(view).loser)).status, 200);
   const result = { points: 40, maxPoints: 200 };
   assert.deepEqual(await progress(), { ...empty, result });

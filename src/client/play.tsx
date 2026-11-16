@@ -61,7 +61,7 @@ function Game() {
   const roundStatus = useRef<HTMLParagraphElement>(null);
   const shouldRestoreFocus = useRef(false);
 
-  const load = useCallback(async (focusHeading = false, reset = false, previousRound?: Extract<GameView, { phase: 'correct' }>) => {
+  const load = useCallback(async (focusHeading = false, reset = false, previousRound?: Extract<GameView, { gap: number }>) => {
     setPending(true);
     setError('');
     try {
@@ -144,12 +144,14 @@ function Game() {
   const revealed = view && view.phase !== 'choose' ? view : undefined;
   const date = view ? dateFormat.format(new Date(view.day)) : '';
   const finished = revealed?.phase === 'won' || revealed?.phase === 'lost' ? revealed : undefined;
-  const correct = revealed?.phase === 'correct' ? revealed : undefined;
+  const roundReveal = revealed && 'gap' in revealed ? revealed : undefined;
   const mode = findChallengeMode(view?.mode) ?? ALL_MOVIES;
-  const resultLabel = finished?.phase === 'won' ? 'Perfect run' : 'Run over';
+  const resultLabel = finished?.phase === 'won'
+    ? finished.secondChanceRound === undefined ? 'Perfect run' : 'Run complete'
+    : 'Run over';
 
   async function nextRound() {
-    if (!correct || pending) return;
+    if (!roundReveal || pending) return;
     const row = matchup.current;
     if (!row) {
       await load(true);
@@ -164,11 +166,11 @@ function Game() {
 
     setPending(true);
     setError('');
-    const winnerOnRight = correct.winner === correct.movies[1].id;
+    const winnerOnRight = roundReveal.winner === roundReveal.movies[1].id;
     const departing = winnerOnRight ? left : right;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reducedMotion) {
-      await load(true, false, correct);
+      await load(true, false, roundReveal);
       return;
     }
     const exit = departing.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -177,7 +179,7 @@ function Game() {
 
     try {
       await exit.finished.catch(() => undefined);
-      await load(true, false, correct);
+      await load(true, false, roundReveal);
     } finally {
       exit.cancel();
     }
@@ -203,8 +205,10 @@ function Game() {
               <span>Round {view.round} of {view.total}</span>
               <span className="progress-track" aria-hidden="true">
                 {Array.from({ length: view.total }, (_, index) => (
-                  <span key={index} data-step={index < view.score ? 'passed'
-                    : index + 1 === view.round ? finished ? 'missed' : 'current' : 'upcoming'} />
+                  <span key={index} data-step={index + 1 === view.secondChanceRound ? 'missed'
+                    : index + 1 < view.round ? 'passed'
+                    : index + 1 > view.round ? 'upcoming'
+                    : view.phase === 'lost' ? 'missed' : revealed ? 'passed' : 'current'} />
                 ))}
               </span>
               <span className="round-metrics">
@@ -214,7 +218,10 @@ function Game() {
             </div>
             <p className="round-status" ref={finished ? undefined : roundStatus} tabIndex={finished ? undefined : -1}
               aria-hidden={finished ? true : undefined}>
-              {correct ? 'That’s right.' : 'Pick the movie with the higher IMDb rating.'}
+              {view.phase === 'second-chance' ? 'Second chance! Correct picks now earn half points.'
+                : view.phase === 'correct' ? 'That’s right.'
+                : view.secondChanceRound ? 'Pick the higher-rated movie for half points.'
+                : 'Pick the movie with the higher IMDb rating.'}
             </p>
             <div className="matchup" ref={matchup} aria-label="Movie matchup"
               data-transition={view.phase === 'choose' ? transition?.kind : undefined}
@@ -233,15 +240,15 @@ function Game() {
                       <span className="movie-title">{movie.title}</span>
                       <span className="movie-year">{movie.year}</span>
                     </span>
-                    {(finished || (correct && winner)) && (
+                    {(finished || (roundReveal && winner)) && (
                       <span className="rating">
                         {finished ? (
                           <>
                             <span><strong>{finished.ratings[index]!.toFixed(1)}</strong> / 10</span>
                             {winner ? <span>Higher rating</span> : chosen && <span>Your pick</span>}
                           </>
-                        ) : correct && (
-                          <span><strong>{correct.gap.toFixed(1)}</strong> IMDb {correct.gap === 1 ? 'point' : 'points'} higher</span>
+                        ) : roundReveal && (
+                          <span><strong>{roundReveal.gap.toFixed(1)}</strong> IMDb {roundReveal.gap === 1 ? 'point' : 'points'} higher</span>
                         )}
                       </span>
                     )}
@@ -270,7 +277,7 @@ function Game() {
                 </p>
               ) : <span className="versus" aria-hidden="true">vs</span>}
             </div>
-            {correct && (
+            {roundReveal && (
               <div className="result">
                 <Action onClick={() => void nextRound()} disabled={pending}>Next round</Action>
               </div>
