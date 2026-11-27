@@ -1,12 +1,18 @@
 # movie-rankr
 
-A Devvit Web game for Reddit. Pick the poster for the movie with the higher IMDb rating. A correct pick earns a point, reveals the rating gap, and carries the winner into the next matchup. A miss or a perfect run ends the challenge and reveals both IMDb ratings for the last matchup.
+Movie Rankr is a daily game for movie fans on Reddit. Pick the movie with the higher IMDb rating. The higher-rated movie carries into the next matchup, and you have one second chance to finish the ten-round run.
 
-All Movies draws from the full catalog. Decade and genre challenges draw from their own pools. Each mode has a shared daily lineup of eleven movies with distinct ratings in each subreddit. Each matchup is within half an IMDb point, and the highest-rated movie appears in one of the final three rounds. A returning winner can hold off at most three challengers in a row.
+## How to play
 
-Each Reddit account gets one run per mode per day. Progress follows the account across posts for the same mode within the subreddit. Daily challenges change at 00:00 UTC.
+1. Sign in to Reddit and open a Movie Rankr post. Choose **Play today** or **Play challenge**.
+2. Pick the poster for the movie you think has the higher IMDb rating. A correct pick earns points and reveals the rating gap. Choose **Next round** to face the next challenger.
+3. Your first miss earns zero points for the round and uses your second chance. Subsequent correct picks earn half the usual points, including half the speed bonus. Your second miss or the end of round ten finishes the run and reveals both ratings for the final matchup.
 
-Each correct pick earns 10 base points. The 10-second countdown starts with a 10-point bonus and drops by 2 points every 2 seconds, reaching zero when time runs out. Players can still answer after zero. A perfect run earns up to 200 points. Wrong picks earn zero for that round. The server starts the timer when it first serves the matchup. Reloading keeps that timer running, and reading a reveal before opening the next round costs no time.
+Before you use your second chance, each correct pick earns 10 base points plus up to 10 speed points. During the 10-second countdown, the bonus drops by 2 points every 2 seconds. You can still answer after the countdown reaches zero. A perfect run can earn up to 200 points. Reloading keeps the current timer running. The next round's timer starts when its matchup loads.
+
+Each Reddit account gets one run per mode per day in each subreddit. Progress follows your account across posts for the same mode within that subreddit. Choose **View result** to revisit a completed run while it is available. Daily challenges change at 00:00 UTC.
+
+All Movies draws from the full catalog. Decade and genre challenges draw from their own pools. Players in the same subreddit get the same daily lineup for a given mode. Each lineup has eleven movies with distinct ratings, and each matchup is within half an IMDb point. The highest-rated movie appears in one of the final three rounds. A returning winner can hold off at most three challengers in a row.
 
 ## Run locally
 
@@ -32,7 +38,21 @@ npm run login
 npm run dev
 ```
 
-In the playtest subreddit, a moderator can choose **Create movie-rankr challenge** from the subreddit menu, select a mode, and create its post. Creating a category’s first post publishes challenge #1 and enables daily posting for that category in the subreddit. The scheduler publishes the next numbered thread at 00:00 UTC. The moderator menu opens the existing thread if today’s post already exists. Numbered threads keep their original date and comments. Scored play closes at midnight UTC. Older unnumbered posts continue to serve the current daily challenge. Pass an existing Devvit test subreddit with `npm run dev -- r/your-test-subreddit`.
+`npm run dev` builds and installs the playtest version in r/movie_rankr_dev. Open the subreddit when the CLI reports **Playtest ready**. Saved code changes update the playtest version while the command is running. For another test subreddit you moderate, run `npx devvit playtest r/YOUR_TEST_SUBREDDIT`. Use `npx devvit upload` to create a private installable version, then `npx devvit install r/YOUR_TEST_SUBREDDIT` to install it. [Devvit playtest guide](https://developers.reddit.com/docs/guides/tools/playtest)
+
+### Create a challenge as a moderator
+
+1. Open the subreddit's **⋯** menu next to **Mod Tools**.
+2. Select **Create movie-rankr challenge**, choose a mode, and select **Create post**.
+3. Creating the first post for a mode starts daily posting for that mode in the subreddit. The app posts the next numbered challenge at 00:00 UTC. Run the menu action again to open today's existing thread for that mode.
+
+Each numbered post stays playable and serves the challenge for its original date. Older unnumbered posts serve the current daily challenge.
+
+## Player data and support
+
+Movie Rankr uses your Reddit account ID to look up your progress and enforce one run per mode per challenge date. The app saves picks, round timing, and shared lineups in Devvit Redis for the subreddit where you played, so you can resume an older challenge or view your result. If a lineup already expired under the previous retention policy, the app generates a new one the first time someone plays that challenge again.
+
+To report a playtest issue, send the moderators the game post link and describe what happened. [Message the r/movie_rankr_dev moderators](https://www.reddit.com/message/compose?to=%2Fr%2Fmovie_rankr_dev)
 
 ## Catalog
 
@@ -42,6 +62,4 @@ Each catalog entry includes a numeric release decade derived from its release ye
 
 Titles, release years, genres, production countries, and poster paths were matched by IMDb ID using Asaniczka’s [Full TMDB Movies Dataset 2024](https://www.kaggle.com/datasets/asaniczka/tmdb-movies-dataset-2023-930k-movies), published under [ODC Attribution](https://opendatacommons.org/licenses/by/1-0/). Each selected film has a TMDB poster bundled as WebP. Poster artwork has its own terms. See [TMDB’s usage and attribution FAQ](https://developer.themoviedb.org/docs/faq).
 
-IMDb ratings come from its personal, non-commercial dataset. Confirm that the [IMDb terms or a license](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX) cover the intended public distribution before publishing.
-
-The server preserves the current day’s lineup and ratings in Redis.
+IMDb ratings come from its personal, non-commercial dataset. Before public distribution or submission of demo footage, verify permission for the ratings and the bundled artwork, apply the relevant credits, and review the posters against Reddit's content rules. [IMDb usage terms](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX) · [Devvit Rules](https://developers.reddit.com/docs/devvit_rules)

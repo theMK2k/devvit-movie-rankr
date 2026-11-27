@@ -7,23 +7,27 @@ import { pickMovies } from './game.ts';
 import { movies } from './movies.ts';
 import { gameRoutes } from './routes.ts';
 
-function fixture(initialData: Record<string, string> = {}) {
+function fixture(initialData: Record<string, string> = {}, legacyExpiresAt?: Date) {
   let userId: string | undefined = 't2_player';
   let postMode: unknown;
   let postDay: unknown;
   let time = new Date('2026-11-13T23:59:59Z');
   const data = new Map(Object.entries(initialData));
+  function get(key: string) {
+    return legacyExpiresAt && legacyExpiresAt <= time && Object.hasOwn(initialData, key)
+      ? undefined : data.get(key);
+  }
   const app = gameRoutes({
-    async get(key) { return data.get(key); },
-    async mGet(keys) { return keys.map((key) => data.get(key) ?? null); },
+    async mGet(keys) { return keys.map((key) => get(key) ?? null); },
     async set(key, value) {
-      if (!data.has(key)) data.set(key, value);
+      if (get(key) !== undefined) return;
+      data.set(key, value);
     },
   }, () => userId, () => time, () => postMode, () => postDay);
 
   return {
     app,
-    setPostDay(day: string) { postDay = day; },
+    setPostDay(day: unknown) { postDay = day; },
     setPostMode(mode: unknown) { postMode = mode; },
     setUser(user: string | undefined) { userId = user; },
     setTime(value: string) { time = new Date(value); },
@@ -318,15 +322,65 @@ test('players share a lineup, progress is separate, and stale guesses cannot cro
   assert.equal(next.score, 0);
 });
 
-test('numbered posts close on rollover and keep their original day', async () => {
+test('numbered posts keep their lineup and progress long after publication', async () => {
   const game = fixture();
   game.setPostDay('2026-11-13');
   const view = await game.load();
-  game.setTime('2026-11-14T00:00:00Z');
-  assert.equal((await game.app.request('/challenge')).status, 410);
-  assert.equal((await game.submit(options(view).winner)).status, 410);
+  assert.equal((await game.submit(options(view).winner)).status, 200);
+  game.setTime('2027-05-14T00:00:00Z');
+  const resumed = await game.load();
+  assert.equal(resumed.day, view.day);
+  assert.equal(resumed.round, 2);
+  assert.equal(resumed.points, 20);
+
+  game.setUser('t2_other');
+  const lateStart = await game.load();
+  assert.deepEqual(lateStart, view);
+  assert.equal((await game.submit({ ...options(lateStart).winner, day: '2026-11-14' })).status, 409);
+  assert.equal((await game.submit(options(lateStart).winner)).status, 200);
+
+  game.setPostDay('2027-05-14');
+  const today = await game.load();
+  assert.equal(today.day, '2027-05-14');
+  assert.equal(today.score, 0);
+});
+
+test('an unopened numbered post can get its first lineup long after publication', async () => {
+  const game = fixture();
   game.setPostDay('2026-11-14');
-  assert.equal((await game.load()).day, '2026-11-14');
+  assert.equal((await game.app.request('/challenge')).status, 400);
+  game.setPostDay('2026-11-13T00:00:00Z');
+  assert.equal((await game.app.request('/challenge')).status, 400);
+
+  game.setPostDay('2026-11-13');
+  game.setTime('2027-05-14T23:59:59Z');
+  const view = await game.load();
+  assert.equal(view.day, '2026-11-13');
+  assert.equal((await game.submit(options(view).winner)).status, 200);
+});
+
+test('opening a post preserves live legacy picks and timing past their old expiration', async () => {
+  const day = '2026-11-13';
+  const lineup = [movies[0]!, movies[1]!, movies[2]!];
+  const firstPick = lineup[0]!.rating > lineup[1]!.rating ? lineup[0]! : lineup[1]!;
+  const game = fixture({
+    [`movie-rankr:imdb:lineup:${day}`]: JSON.stringify(lineup),
+    [`movie-rankr:imdb:answer:${day}:t2_player:1`]: firstPick.id,
+    [`movie-rankr:imdb:answer:${day}:t2_player:2:started`]: String(Date.parse('2026-11-13T12:00:00Z')),
+  }, new Date('2026-11-15T00:00:00Z'));
+  game.setPostDay(day);
+  assert.equal((await game.app.request('/progress')).status, 200);
+  game.setTime('2027-05-14T00:00:00Z');
+
+  const view = await game.load();
+  assert.equal(view.phase, 'choose');
+  assert.equal(view.round, 2);
+  assert.equal(view.points, 10);
+  assert.equal(view.elapsedMs, Date.parse('2027-05-14T00:00:00Z') - Date.parse('2026-11-13T12:00:00Z'));
+  assert.deepEqual(view.movies.map(({ id }) => id), [firstPick.id, lineup[2]!.id]);
+  const result: GameView = await (await game.submit(options(view).winner)).json();
+  assert.equal(result.phase, 'won');
+  assert.equal(result.points, 20);
 });
 
 test('launch progress uses the current player and post without starting the timer', async () => {
@@ -345,7 +399,7 @@ test('launch progress uses the current player and post without starting the time
     return response.json();
   };
 
-  const empty = { signedIn: true, closed: false, result: null };
+  const empty = { signedIn: true, unavailable: false, isPast: false, result: null };
   assert.deepEqual(await progress(), empty);
   assert.equal((await game.submit({ day, round: 1, movieId: lineup[0]!.id })).status, 409);
   let view = await game.load();
@@ -369,5 +423,8 @@ test('launch progress uses the current player and post without starting the time
   assert.deepEqual(await progress(), empty);
   game.setPostMode(mode);
   game.setTime('2026-11-14T00:00:00Z');
-  assert.deepEqual(await progress(), { signedIn: true, closed: true, result });
+  assert.deepEqual(await progress(), { ...empty, isPast: true, result });
+  assert.equal((await game.load()).phase, 'lost');
+  game.setTime('2027-05-14T00:00:00Z');
+  assert.deepEqual(await progress(), { ...empty, isPast: true, result });
 });

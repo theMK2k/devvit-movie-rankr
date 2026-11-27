@@ -2,7 +2,8 @@ export const ROUND_TIMER_MS = 10_000;
 
 export type ChallengeProgress = {
   signedIn: boolean;
-  closed: boolean;
+  unavailable: boolean;
+  isPast: boolean;
   result: { points: number; maxPoints: number } | null;
 };
 

@@ -5,11 +5,11 @@ import { expiresAfterChallenge, gameView, pickMovies, utcDay, type Answer } from
 import { movies, type RatedMovie } from './movies.ts';
 
 const KEY_PREFIX = 'movie-rankr:imdb';
+const ARCHIVE_PREFIX = `${KEY_PREFIX}:archive`;
 
 type Store = {
-  get(key: string): Promise<string | undefined>;
   mGet(keys: string[]): Promise<(string | null)[]>;
-  set(key: string, value: string, options: { nx: true; expiration: Date }): Promise<unknown>;
+  set(key: string, value: string, options: { nx: true }): Promise<unknown>;
 };
 
 function readAnswer(saved: string | null): Answer | null {
@@ -28,8 +28,8 @@ export function gameRoutes(
   const app = new Hono<{ Variables: {
     mode: ChallengeMode;
     requestedAt: Date;
-    challengeDay: string | undefined;
-    closed: boolean;
+    challengeDay: string;
+    unavailable: boolean;
   } }>();
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
@@ -42,63 +42,94 @@ export function gameRoutes(
     const today = utcDay(requestedAt);
     c.set('mode', mode);
     c.set('requestedAt', requestedAt);
-    c.set('challengeDay', postDay === undefined ? today : typeof postDay === 'string' ? postDay : undefined);
-    c.set('closed', postDay !== undefined && postDay !== today);
+    const day = typeof postDay === 'string' ? postDay : today;
+    const startsAt = new Date(day);
+    const unavailable = postDay !== undefined && (typeof postDay !== 'string'
+      || !Number.isFinite(startsAt.getTime()) || utcDay(startsAt) !== day
+      || startsAt > requestedAt);
+    c.set('challengeDay', day);
+    c.set('unavailable', unavailable);
     await next();
   });
 
   function challengeKey(day: string, modeId: string) {
-    // Keep the original daily keys for existing All Movies posts and runs.
+    // Keep the original challenge identifier for existing All Movies posts and runs.
     return modeId === ALL_MOVIES.id ? day : `${day}:${modeId}`;
   }
 
+  async function readValues(day: string, keys: string[]) {
+    const archiveKeys = keys.map((key) => `${ARCHIVE_PREFIX}:${key}`);
+    const values = await store.mGet(archiveKeys);
+    if (expiresAfterChallenge(day) <= now() || values.every((value) => value !== null)) return values;
+
+    const missing = keys.flatMap((key, index) => values[index] === null ? [{ key, index }] : []);
+    const legacy = await store.mGet(missing.map(({ key }) => `${KEY_PREFIX}:${key}`));
+    // Copy live records from the old store before their original TTL elapses.
+    await Promise.all(missing.map(({ index }, offset) => {
+      const value = legacy[offset];
+      if (value != null) return store.set(archiveKeys[index]!, value, { nx: true });
+    }));
+    return legacy.some((value) => value !== null) ? store.mGet(archiveKeys) : values;
+  }
+
+  async function getSavedLineup(day: string, key: string) {
+    const [saved] = await readValues(day, [key]);
+    if (saved != null) return JSON.parse(saved) as RatedMovie[];
+  }
+
   async function getLineup(day: string, mode: ChallengeMode): Promise<RatedMovie[]> {
-    const key = `${KEY_PREFIX}:lineup:${challengeKey(day, mode.id)}`;
-    const existing = await store.get(key);
-    if (existing) return JSON.parse(existing);
+    const key = `lineup:${challengeKey(day, mode.id)}`;
+    const existing = await getSavedLineup(day, key);
+    if (existing) return existing;
 
     const pool = mode.kind === 'decade' ? movies.filter((movie) => movie.decade === mode.decade)
       : mode.kind === 'genre' ? movies.filter((movie) => movie.genres.includes(mode.genre))
       : movies;
-    await store.set(key, JSON.stringify(pickMovies(pool)), {
-      nx: true,
-      expiration: expiresAfterChallenge(day),
-    });
+    await store.set(`${ARCHIVE_PREFIX}:${key}`, JSON.stringify(pickMovies(pool)), { nx: true });
 
-    const saved = await store.get(key);
+    const saved = await getSavedLineup(day, key);
     if (!saved) throw new Error('The daily lineup could not be saved.');
-    return JSON.parse(saved);
+    return saved;
   }
 
   function answerKeys(challenge: string, userId: string, count: number) {
     return Array.from({ length: count }, (_, index) => (
-      `${KEY_PREFIX}:answer:${challenge}:${userId}:${index + 1}`
+      `answer:${challenge}:${userId}:${index + 1}`
     ));
   }
 
+  async function getAnswers(day: string, keys: string[]) {
+    const saved = await readValues(day, keys);
+    return saved.map(readAnswer);
+  }
+
   app.get('/progress', async (c) => {
-    const closed = c.get('closed');
+    const unavailable = c.get('unavailable');
     const day = c.get('challengeDay');
     const userId = currentUser();
-    const progress: ChallengeProgress = { signedIn: Boolean(userId), closed, result: null };
-    if (!day || !userId) return c.json(progress);
+    const progress: ChallengeProgress = {
+      signedIn: Boolean(userId), unavailable, isPast: day < utcDay(c.get('requestedAt')), result: null,
+    };
+    if (unavailable || !userId) return c.json(progress);
 
     const mode = c.get('mode');
     const key = challengeKey(day, mode.id);
-    const saved = await store.get(`${KEY_PREFIX}:lineup:${key}`);
-    if (!saved) return c.json(progress);
+    const lineup = await getSavedLineup(day, `lineup:${key}`);
+    if (!lineup) return c.json(progress);
 
-    const lineup: RatedMovie[] = JSON.parse(saved);
-    const answers = (await store.mGet(answerKeys(key, userId, lineup.length - 1))).map(readAnswer);
+    const answers = await getAnswers(day, answerKeys(key, userId, lineup.length - 1));
     const view = gameView(day, mode.id, lineup, answers);
+    if (view.phase === 'choose' && expiresAfterChallenge(day) > now()) {
+      await readValues(day, [`answer:${key}:${userId}:${view.round}:started`]);
+    }
     const result = view.phase === 'won' || view.phase === 'lost'
       ? { points: view.points, maxPoints: view.maxPoints } : null;
     return c.json<ChallengeProgress>({ ...progress, result });
   });
 
   app.use('*', async (c, next) => {
-    if (c.get('closed')) {
-      return c.json<ApiError>({ message: 'This daily challenge has ended. Open today’s post to play.' }, 410);
+    if (c.get('unavailable')) {
+      return c.json<ApiError>({ message: 'This daily challenge is unavailable.' }, 400);
     }
     await next();
   });
@@ -107,20 +138,20 @@ export function gameRoutes(
     const userId = currentUser();
     if (!userId) return c.json<ApiError>({ message: 'Sign in to Reddit to play.' }, 401);
 
-    const day = utcDay(c.get('requestedAt'));
+    const day = c.get('challengeDay');
     const mode = c.get('mode');
     const lineup = await getLineup(day, mode);
     const keys = answerKeys(challengeKey(day, mode.id), userId, lineup.length - 1);
-    const answers = (await store.mGet(keys)).map(readAnswer);
+    const answers = await getAnswers(day, keys);
     const view = gameView(day, mode.id, lineup, answers);
     if (view.phase !== 'choose') return c.json(view);
 
     const timerKey = `${keys[view.round - 1]}:started`;
-    let started = await store.get(timerKey);
-    if (started === undefined) {
-      await store.set(timerKey, String(now().getTime()), { nx: true, expiration: expiresAfterChallenge(day) });
-      started = await store.get(timerKey);
-      if (started === undefined) throw new Error('The round timer could not be saved.');
+    let [started] = await readValues(day, [timerKey]);
+    if (started == null) {
+      await store.set(`${ARCHIVE_PREFIX}:${timerKey}`, String(now().getTime()), { nx: true });
+      [started] = await readValues(day, [timerKey]);
+      if (started == null) throw new Error('The round timer could not be saved.');
     }
     return c.json({ ...view, elapsedMs: Math.max(0, now().getTime() - Number(started)) });
   });
@@ -136,7 +167,7 @@ export function gameRoutes(
       return c.json<ApiError>({ message: 'Choose a movie from the current matchup.' }, 400);
     }
 
-    const day = utcDay(submittedAt);
+    const day = c.get('challengeDay');
     if (guess.day !== day) {
       return c.json<ApiError>({ message: 'A new daily challenge is ready.' }, 409);
     }
@@ -144,7 +175,7 @@ export function gameRoutes(
     const mode = c.get('mode');
     const lineup = await getLineup(day, mode);
     const keys = answerKeys(challengeKey(day, mode.id), userId, lineup.length - 1);
-    const answers = (await store.mGet(keys)).map(readAnswer);
+    const answers = await getAnswers(day, keys);
     const view = gameView(day, mode.id, lineup, answers, guess.round);
     if (view.round !== guess.round || view.phase !== 'choose') return c.json(view);
 
@@ -154,8 +185,8 @@ export function gameRoutes(
 
     // First choice wins, including when two tabs submit different guesses at once.
     const key = keys[guess.round - 1]!;
-    const started = await store.get(`${key}:started`);
-    if (started === undefined) {
+    const [started] = await readValues(day, [`${key}:started`]);
+    if (started == null) {
       return c.json<ApiError>({ message: 'Reload the matchup to start its timer.' }, 409);
     }
     const answer: Answer = {
@@ -163,8 +194,8 @@ export function gameRoutes(
       elapsedMs: Math.max(0, submittedAt.getTime() - Number(started)),
       secondChanceEnabled: true,
     };
-    await store.set(key, JSON.stringify(answer), { nx: true, expiration: expiresAfterChallenge(day) });
-    const saved = await store.get(key);
+    await store.set(`${ARCHIVE_PREFIX}:${key}`, JSON.stringify(answer), { nx: true });
+    const [saved] = await readValues(day, [key]);
     if (!saved) throw new Error('The answer could not be saved.');
     answers[guess.round - 1] = readAnswer(saved);
     return c.json(gameView(day, mode.id, lineup, answers, guess.round));

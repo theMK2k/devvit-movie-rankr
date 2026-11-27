@@ -1,4 +1,5 @@
 import './styles.css';
+import { context } from '@devvit/web/client';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ALL_MOVIES, findChallengeMode } from '../shared/challenges.ts';
@@ -104,12 +105,12 @@ function Game() {
   }, [pending, view]);
 
   useEffect(() => {
-    if (!view || pending) return;
+    if (!view || pending || context?.postData?.challengeDay !== undefined) return;
+    const deadline = Date.parse(view.day) + 86_400_000;
     const onFocus = () => {
-      if (new Date().toISOString().slice(0, 10) > view.day) void load();
+      if (Date.now() >= deadline) void load();
     };
-    const midnight = Date.parse(view.day) + 86_400_000;
-    const timer = midnight > Date.now() ? window.setTimeout(onFocus, midnight - Date.now() + 250) : undefined;
+    const timer = deadline > Date.now() ? window.setTimeout(onFocus, deadline - Date.now() + 250) : undefined;
     window.addEventListener('focus', onFocus);
     return () => {
       window.clearTimeout(timer);
@@ -145,6 +146,7 @@ function Game() {
   const date = view ? dateFormat.format(new Date(view.day)) : '';
   const finished = revealed?.phase === 'won' || revealed?.phase === 'lost' ? revealed : undefined;
   const roundReveal = revealed && 'gap' in revealed ? revealed : undefined;
+  const showMatchupMessage = Boolean(finished) || view?.phase === 'second-chance';
   const mode = findChallengeMode(view?.mode) ?? ALL_MOVIES;
   const resultLabel = finished?.phase === 'won'
     ? finished.secondChanceRound === undefined ? 'Perfect run' : 'Run complete'
@@ -216,10 +218,9 @@ function Game() {
                 {view.phase === 'choose' && <RoundTimer elapsedMs={view.elapsedMs ?? 0} />}
               </span>
             </div>
-            <p className="round-status" ref={finished ? undefined : roundStatus} tabIndex={finished ? undefined : -1}
-              aria-hidden={finished ? true : undefined}>
-              {view.phase === 'second-chance' ? 'Second chance! Correct picks now earn half points.'
-                : view.phase === 'correct' ? 'That’s right.'
+            <p className="round-status" ref={showMatchupMessage ? undefined : roundStatus}
+              tabIndex={showMatchupMessage ? undefined : -1} aria-hidden={showMatchupMessage || undefined}>
+              {view.phase === 'correct' ? 'That’s right.'
                 : view.secondChanceRound ? 'Pick the higher-rated movie for half points.'
                 : 'Pick the movie with the higher IMDb rating.'}
             </p>
@@ -270,10 +271,12 @@ function Game() {
                   </span>
                 </div>
               )}
-              {finished ? (
+              {showMatchupMessage ? (
                 <p className="matchup-result" ref={roundStatus} tabIndex={-1}>
-                  <strong>{resultLabel}</strong>
-                  <span>Your score: {finished.points.toLocaleString()} of {finished.maxPoints.toLocaleString()}</span>
+                  <strong>{finished ? resultLabel : 'Second chance!'}</strong>
+                  <span>{finished
+                    ? `Your score: ${finished.points.toLocaleString()} of ${finished.maxPoints.toLocaleString()}`
+                    : 'Correct picks now earn half points.'}</span>
                 </p>
               ) : <span className="versus" aria-hidden="true">vs</span>}
             </div>
@@ -284,7 +287,7 @@ function Game() {
             )}
             {finished && <p className="result">A new challenge starts at midnight UTC.</p>}
           </>
-        ) : pending && <p className="notice" role="status">Loading today’s matchup…</p>}
+        ) : pending && <p className="notice" role="status">Loading matchup…</p>}
         {error && (
           <div className="notice">
             <p role="alert">{error}</p>

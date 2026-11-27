@@ -78,15 +78,15 @@ function Splash() {
       <div className="splash-copy">
         <Brand />
         <h1><ChallengeHeadline mode={mode} /></h1>
-        {(signedOut || result || progress?.closed) && (
+        {(signedOut || result || progress?.unavailable) && (
           <p className="splash-progress" role="status">
             {signedOut ? 'Sign in to Reddit to play this game.'
               : result ? `You already played this challenge and scored ${result.points.toLocaleString()} of ${result.maxPoints.toLocaleString()} points.`
-              : 'This daily challenge has ended.'}
+              : 'This daily challenge is unavailable.'}
           </p>
         )}
         <div className="splash-actions">
-          {!signedOut && !progress?.closed && <button className="action" type="button" disabled={resetting} onClick={(event) => {
+          {!signedOut && !progress?.unavailable && <button className="action" type="button" disabled={resetting} onClick={(event) => {
             if (context) {
               requestExpandedMode(event.nativeEvent, 'game', { title });
             } else {
@@ -95,7 +95,7 @@ function Splash() {
                 : './game.html';
               window.location.assign(gameUrl);
             }
-          }}>{result ? 'View result' : 'Play today'}</button>}
+          }}>{result ? 'View result' : progress?.isPast ? 'Play challenge' : 'Play today'}</button>}
           <button className="splash-rules-trigger" type="button" aria-haspopup="dialog"
             onClick={() => rules.current?.showModal()}>
             How to play

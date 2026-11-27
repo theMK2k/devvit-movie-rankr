@@ -4,22 +4,17 @@ import { Hono } from 'hono';
 import { ALL_MOVIES, findChallengeMode } from '../src/shared/challenges.ts';
 import { gameRoutes } from '../src/server/routes.ts';
 
-type PreviewData = Map<string, { value: string; expiration: Date }>;
+type PreviewData = Map<string, string>;
 
 function createPreviewGame(lineups: PreviewData = new Map()) {
   const progress: PreviewData = new Map();
-  const storeFor = (key: string) => key.startsWith('movie-rankr:imdb:lineup:') ? lineups : progress;
-
-  function get(key: string) {
-    const entry = storeFor(key).get(key);
-    return entry && entry.expiration.getTime() > Date.now() ? entry.value : undefined;
-  }
+  const storeFor = (key: string) => key.startsWith('movie-rankr:imdb:archive:lineup:') ? lineups : progress;
 
   const routes = gameRoutes({
-    async get(key) { return get(key); },
-    async mGet(keys) { return keys.map((key) => get(key) ?? null); },
-    async set(key, value, { expiration }) {
-      if (get(key) === undefined) storeFor(key).set(key, { value, expiration });
+    async mGet(keys) { return keys.map((key) => storeFor(key).get(key) ?? null); },
+    async set(key, value) {
+      const store = storeFor(key);
+      if (!store.has(key)) store.set(key, value);
     },
   }, () => 'local-preview', undefined, (c) => c.req.query('mode'));
   return { lineups, app: new Hono().route('/api', routes) };
