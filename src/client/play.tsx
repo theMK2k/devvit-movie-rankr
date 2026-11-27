@@ -4,7 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client';
 import { ALL_MOVIES, findChallengeMode } from '../shared/challenges.ts';
 import { ROUND_TIMER_MS, type ApiError, type GameView, type Guess, type Movie } from '../shared/game.ts';
-import { Action, Brand, ChallengeHeadline, Poster } from './ui.tsx';
+import { Action, Brand, ChallengeHeadline, Poster, StandingText } from './ui.tsx';
 
 declare const __LOCAL_PLAYTEST__: boolean;
 
@@ -277,6 +277,8 @@ function Game() {
                   <span>{finished
                     ? `Your score: ${finished.points.toLocaleString()} of ${finished.maxPoints.toLocaleString()}`
                     : 'Correct picks now earn half points.'}</span>
+                  {finished?.standing && <span><StandingText standing={finished.standing}
+                    isPast={finished.day < new Date().toISOString().slice(0, 10)} /></span>}
                 </p>
               ) : <span className="versus" aria-hidden="true">vs</span>}
             </div>

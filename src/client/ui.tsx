@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react';
 import type { ChallengeMode } from '../shared/challenges.ts';
-import type { Movie } from '../shared/game.ts';
+import type { ChallengeStanding, Movie } from '../shared/game.ts';
+
+export function StandingText({ standing: { rank, finishers }, isPast }: {
+  standing: ChallengeStanding;
+  isPast: boolean;
+}) {
+  return <>Your rank: #{rank.toLocaleString()} ({finishers.toLocaleString()} {finishers === 1 ? 'player' : 'players'} {isPast ? 'that day' : 'today'})</>;
+}
 
 export function ChallengeHeadline({ mode }: { mode: ChallengeMode }) {
   return (

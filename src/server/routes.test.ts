@@ -13,6 +13,11 @@ function fixture(initialData: Record<string, string> = {}, legacyExpiresAt?: Dat
   let postDay: unknown;
   let time = new Date('2026-11-13T23:59:59Z');
   const data = new Map(Object.entries(initialData));
+  const standings = new Map<string, Map<string, number>>();
+  function sortedStandings(key: string) {
+    return Array.from(standings.get(key) ?? [], ([member, score]) => ({ member, score }))
+      .sort((a, b) => a.score - b.score || a.member.localeCompare(b.member));
+  }
   function get(key: string) {
     return legacyExpiresAt && legacyExpiresAt <= time && Object.hasOwn(initialData, key)
       ? undefined : data.get(key);
@@ -22,6 +27,24 @@ function fixture(initialData: Record<string, string> = {}, legacyExpiresAt?: Dat
     async set(key, value) {
       if (get(key) !== undefined) return;
       data.set(key, value);
+    },
+    async zAdd(key, ...players) {
+      const scores = standings.get(key) ?? new Map<string, number>();
+      const previousSize = scores.size;
+      for (const { member, score } of players) scores.set(member, score);
+      standings.set(key, scores);
+      return scores.size - previousSize;
+    },
+    async zCard(key) { return standings.get(key)?.size ?? 0; },
+    async zRange(key, min, max, options) {
+      assert.equal(options?.by, 'score');
+      const matches = sortedStandings(key).filter(({ score }) => score >= Number(min) && score <= Number(max));
+      const { offset = 0, count = matches.length } = options.limit ?? {};
+      return matches.slice(offset, offset + count);
+    },
+    async zRank(key, member) {
+      const rank = sortedStandings(key).findIndex((player) => player.member === member);
+      return rank < 0 ? undefined : rank;
     },
   }, () => userId, () => time, () => postMode, () => postDay);
 
@@ -383,6 +406,53 @@ test('opening a post preserves live legacy picks and timing past their old expir
   assert.equal(result.points, 20);
 });
 
+test('standings rank finishers by points, share tied ranks, and stay scoped to the challenge', async () => {
+  const day = '2026-11-13';
+  const nextDay = '2026-11-14';
+  const lineup = movies.slice(0, 2);
+  const winner = lineup[0]!.rating > lineup[1]!.rating ? lineup[0]! : lineup[1]!;
+  const game = fixture({
+    [`movie-rankr:imdb:archive:lineup:${day}`]: JSON.stringify(lineup),
+    [`movie-rankr:imdb:archive:lineup:${day}:genre-horror`]: JSON.stringify(lineup),
+    [`movie-rankr:imdb:archive:lineup:${nextDay}`]: JSON.stringify(lineup),
+    [`movie-rankr:imdb:archive:answer:${day}:t2_returning:1`]: winner.id,
+  });
+  game.setPostDay(day);
+
+  async function finish(rank: number, finishers: number) {
+    const view = await game.load();
+    const guess = options(view).winner;
+    const response = await game.submit(guess);
+    assert.equal(response.status, 200);
+    const result: GameView = await response.json();
+    assert.equal(result.phase, 'won');
+    assert.deepEqual(result.standing, { rank, finishers });
+  }
+
+  await finish(1, 1);
+  game.setUser('t2_tied');
+  await finish(1, 2);
+  game.setUser('t2_unfinished');
+  assert.equal((await game.load()).phase, 'choose');
+
+  game.setUser('t2_returning');
+  const progress = await (await game.app.request('/progress')).json();
+  assert.deepEqual(progress.result, { points: 10, maxPoints: 20, standing: { rank: 3, finishers: 3 } });
+  const returning = await game.load();
+  assert.equal(returning.phase, 'won');
+  assert.deepEqual(returning.standing, { rank: 3, finishers: 3 });
+
+  game.setUser('t2_player');
+  await finish(1, 3);
+  game.setPostMode('genre-horror');
+  await finish(1, 1);
+
+  game.setTime(`${nextDay}T00:00:00Z`);
+  game.setPostDay(nextDay);
+  game.setPostMode('all');
+  await finish(1, 1);
+});
+
 test('launch progress uses the current player and post without starting the timer', async () => {
   const day = '2026-11-13';
   const mode = 'genre-horror';
@@ -412,7 +482,7 @@ test('launch progress uses the current player and post without starting the time
   assert.deepEqual(await progress(), empty);
   view = await game.load();
   assert.equal((await game.submit(options(view).loser)).status, 200);
-  const result = { points: 40, maxPoints: 200 };
+  const result = { points: 40, maxPoints: 200, standing: { rank: 1, finishers: 1 } };
   assert.deepEqual(await progress(), { ...empty, result });
   game.setUser('t2_other');
   assert.deepEqual(await progress(), empty);

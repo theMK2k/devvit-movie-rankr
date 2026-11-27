@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "vite build",
-    "dev": "devvit playtest r/movie_rankr_dev",
+    "deploy:dev": "devvit playtest r/movie_rankr_dev",
     "login": "devvit login",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.client.json",
     "test": "node --test 'src/**/*.test.ts'",

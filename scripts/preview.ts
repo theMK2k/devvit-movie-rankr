@@ -8,6 +8,7 @@ type PreviewData = Map<string, string>;
 
 function createPreviewGame(lineups: PreviewData = new Map()) {
   const progress: PreviewData = new Map();
+  const standings = new Map<string, { member: string; score: number }>();
   const storeFor = (key: string) => key.startsWith('movie-rankr:imdb:archive:lineup:') ? lineups : progress;
 
   const routes = gameRoutes({
@@ -16,6 +17,18 @@ function createPreviewGame(lineups: PreviewData = new Map()) {
       const store = storeFor(key);
       if (!store.has(key)) store.set(key, value);
     },
+    // The preview has one local player.
+    async zAdd(key, ...[player]) {
+      const added = standings.has(key) ? 0 : 1;
+      if (player) standings.set(key, player);
+      return added;
+    },
+    async zCard(key) { return standings.has(key) ? 1 : 0; },
+    async zRange(key, min, max) {
+      const player = standings.get(key);
+      return player && player.score >= Number(min) && player.score <= Number(max) ? [player] : [];
+    },
+    async zRank(key, member) { return standings.get(key)?.member === member ? 0 : undefined; },
   }, () => 'local-preview', undefined, (c) => c.req.query('mode'));
   return { lineups, app: new Hono().route('/api', routes) };
 }

@@ -1,14 +1,14 @@
 import { Hono, type Context } from 'hono';
+import type { redis } from '@devvit/web/server';
 import { ALL_MOVIES, findChallengeMode, type ChallengeMode } from '../shared/challenges.ts';
-import type { ApiError, ChallengeProgress, Guess } from '../shared/game.ts';
+import type { ApiError, ChallengeProgress, ChallengeStanding, GameView, Guess } from '../shared/game.ts';
 import { expiresAfterChallenge, gameView, pickMovies, utcDay, type Answer } from './game.ts';
 import { movies, type RatedMovie } from './movies.ts';
 
 const KEY_PREFIX = 'movie-rankr:imdb';
 const ARCHIVE_PREFIX = `${KEY_PREFIX}:archive`;
 
-type Store = {
-  mGet(keys: string[]): Promise<(string | null)[]>;
+type Store = Pick<typeof redis, 'mGet' | 'zAdd' | 'zCard' | 'zRange' | 'zRank'> & {
   set(key: string, value: string, options: { nx: true }): Promise<unknown>;
 };
 
@@ -103,6 +103,35 @@ export function gameRoutes(
     return saved.map(readAnswer);
   }
 
+  async function recordStanding(
+    view: Extract<GameView, { phase: 'won' | 'lost' }>, userId: string,
+  ): Promise<ChallengeStanding | undefined> {
+    const key = `${ARCHIVE_PREFIX}:standings:${challengeKey(view.day, view.mode)}`;
+    // Negative scores put the highest point totals first in Redis's ascending order.
+    const score = -view.points;
+    try {
+      await store.zAdd(key, { member: userId, score });
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const finishers = await store.zCard(key);
+        const [firstTied] = await store.zRange(key, score, score, { by: 'score', limit: { offset: 0, count: 1 } });
+        if (!firstTied) return;
+        const index = await store.zRank(key, firstTied.member);
+        // Retry if another finisher joined between the reads.
+        if (index !== undefined && finishers === await store.zCard(key)) {
+          return { rank: index + 1, finishers };
+        }
+      }
+    } catch (error) {
+      console.error('Could not load challenge standing', error);
+    }
+  }
+
+  async function withStanding(view: GameView, userId: string): Promise<GameView> {
+    if (view.phase !== 'won' && view.phase !== 'lost') return view;
+    const standing = await recordStanding(view, userId);
+    return standing ? { ...view, standing } : view;
+  }
+
   app.get('/progress', async (c) => {
     const unavailable = c.get('unavailable');
     const day = c.get('challengeDay');
@@ -123,7 +152,7 @@ export function gameRoutes(
       await readValues(day, [`answer:${key}:${userId}:${view.round}:started`]);
     }
     const result = view.phase === 'won' || view.phase === 'lost'
-      ? { points: view.points, maxPoints: view.maxPoints } : null;
+      ? { points: view.points, maxPoints: view.maxPoints, standing: await recordStanding(view, userId) } : null;
     return c.json<ChallengeProgress>({ ...progress, result });
   });
 
@@ -144,7 +173,7 @@ export function gameRoutes(
     const keys = answerKeys(challengeKey(day, mode.id), userId, lineup.length - 1);
     const answers = await getAnswers(day, keys);
     const view = gameView(day, mode.id, lineup, answers);
-    if (view.phase !== 'choose') return c.json(view);
+    if (view.phase !== 'choose') return c.json(await withStanding(view, userId));
 
     const timerKey = `${keys[view.round - 1]}:started`;
     let [started] = await readValues(day, [timerKey]);
@@ -177,7 +206,7 @@ export function gameRoutes(
     const keys = answerKeys(challengeKey(day, mode.id), userId, lineup.length - 1);
     const answers = await getAnswers(day, keys);
     const view = gameView(day, mode.id, lineup, answers, guess.round);
-    if (view.round !== guess.round || view.phase !== 'choose') return c.json(view);
+    if (view.round !== guess.round || view.phase !== 'choose') return c.json(await withStanding(view, userId));
 
     if (!view.movies.some((movie) => movie.id === guess.movieId)) {
       return c.json<ApiError>({ message: 'Choose a movie from the current matchup.' }, 400);
@@ -198,7 +227,7 @@ export function gameRoutes(
     const [saved] = await readValues(day, [key]);
     if (!saved) throw new Error('The answer could not be saved.');
     answers[guess.round - 1] = readAnswer(saved);
-    return c.json(gameView(day, mode.id, lineup, answers, guess.round));
+    return c.json(await withStanding(gameView(day, mode.id, lineup, answers, guess.round), userId));
   });
 
   return app;

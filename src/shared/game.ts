@@ -1,10 +1,12 @@
 export const ROUND_TIMER_MS = 10_000;
 
+export type ChallengeStanding = { rank: number; finishers: number };
+
 export type ChallengeProgress = {
   signedIn: boolean;
   unavailable: boolean;
   isPast: boolean;
-  result: { points: number; maxPoints: number } | null;
+  result: { points: number; maxPoints: number; standing?: ChallengeStanding } | null;
 };
 
 export type Movie = {
@@ -36,6 +38,7 @@ export type GameView = {
       choice: string;
       winner: string;
       ratings: [number, number];
+      standing?: ChallengeStanding;
     }
 );
 

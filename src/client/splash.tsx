@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { ALL_MOVIES, challengeTitle, findChallengeMode } from '../shared/challenges.ts';
 import type { ChallengeProgress } from '../shared/game.ts';
 import { launchPosters } from './launch-posters.ts';
-import { Brand, ChallengeHeadline, Poster } from './ui.tsx';
+import { Brand, ChallengeHeadline, Poster, StandingText } from './ui.tsx';
 
 declare const __LOCAL_PLAYTEST__: boolean;
 
@@ -83,6 +83,7 @@ function Splash() {
             {signedOut ? 'Sign in to Reddit to play this game.'
               : result ? `You already played this challenge and scored ${result.points.toLocaleString()} of ${result.maxPoints.toLocaleString()} points.`
               : 'This daily challenge is unavailable.'}
+            {result?.standing && <><br /><StandingText standing={result.standing} isPast={progress.isPast} /></>}
           </p>
         )}
         <div className="splash-actions">
