@@ -2,7 +2,7 @@
 
 GOAL:    The viewer sees a familiar Reddit argument ("X is better than Y") get settled by one round of movie-rankr, and leaves knowing the whole subreddit plays the same lineup and talks about it in the daily thread.
 OUTPUT:  HyperFrames, 1920 x 1080, 30 fps. Devpost demo video, under 60 s.
-TIME:    36 s x 30 = 1080 frames. Silent for now (no music source). 120 bpm grid, 15 frames a beat, for a later track.
+TIME:    36 s x 30 = 1080 frames. Music: "Third Eye Sight" (Pete Cannon remix instrumental), 90 bpm, from 5.86 s of the track.
 
 DATA:    Round 3 of the same generated lineup as Play Along: Forrest Gump 8.8 vs The Matrix 8.7, gap 0.1.
          Before round 3 the run stands at 2 correct, 36 pts (16 + 20). The tap at 4.5 s elapsed adds 16 -> 52 pts.

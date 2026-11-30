@@ -64,13 +64,13 @@
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="41" data-width="1920" data-height="1080">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="42.3" data-width="1920" data-height="1080">
       <div
         id="cuts"
         data-composition-id="cuts"
         data-composition-src="compositions/cuts.html"
         data-start="0"
-        data-duration="21"
+        data-duration="22.235"
         data-track-index="1"
         data-track-kind="graphics"
         data-width="1920"
@@ -81,8 +81,8 @@
         id="calm"
         data-composition-id="calm"
         data-composition-src="compositions/calm.html"
-        data-start="21"
-        data-duration="13"
+        data-start="22.235"
+        data-duration="13.065"
         data-track-index="2"
         data-track-kind="graphics"
         data-width="1920"
@@ -93,7 +93,7 @@
         id="endcard"
         data-composition-id="endcard"
         data-composition-src="compositions/endcard.html"
-        data-start="34"
+        data-start="35.3"
         data-duration="7"
         data-track-index="3"
         data-track-kind="graphics"
@@ -101,6 +101,17 @@
         data-height="1080"
         style="z-index: 3"
       ></div>
+      <!-- Music: You Don't Own Me (Pete Cannon remix instrumental) from 14.142 s, 113.3 bpm. The cuts run on its grid: its stops fall under the 0.5 shrink (slam at 2.12 s on the first posters), before pair 5 (8.47 s) and under the end of the claim; the end card starts on the returning beat at 35.3 s. Placed one frame late (0.033 s) so each hit follows its picture. Levelled to -15 LUFS in assets/music (git-ignored). -->
+      <audio
+        id="music"
+        class="clip"
+        src="assets/music/you-dont-own-me.m4a"
+        data-start="0.033"
+        data-duration="42.267"
+        data-track-index="9"
+        data-volume="1"
+        data-fade-out="1.5"
+      ></audio>
     </div>
     <script>
       window.__timelines = window.__timelines || {};

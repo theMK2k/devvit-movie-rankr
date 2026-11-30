@@ -2,12 +2,15 @@
 
 GOAL:    A stranger understands the rules by guessing round 1 themselves, watches a run end, and learns the game lives in a Reddit post with a new lineup every day.
 OUTPUT:  HyperFrames, 1920 x 1080, 30 fps. Devpost demo video (YouTube), under 60 s.
-TIME:    38.4 s x 30 = 1152 frames. Silent for now: no music source (HeyGen not signed in). Cuts sit on a 120 bpm grid (15 frames a beat) so a track can be laid later.
+TIME:    44.6 s x 30 = 1338 frames. Music: "Third Eye Sight" (Pete Cannon remix instrumental, the same track as Comment Fight), 90 bpm, from 63.46 s.
 
 DATA:    One lineup produced by the game's own `pickMovies()` over the real catalog (seed 2554, see ../STORYLINES.md):
          R1 Inglourious Basterds 8.4 vs Forrest Gump 8.8 · R2 Forrest Gump vs Saving Private Ryan 8.6 ·
-         R3 Forrest Gump 8.8 vs The Matrix 8.7, the miss (the closest pair, and it keeps the 49-character
-         Fellowship of the Ring title of round 5 out of the layout).
+         R3 Forrest Gump 8.8 vs The Matrix 8.7, first miss = the game's second chance ·
+         R4 Forrest Gump 8.8 vs American Beauty 8.3 at half points, second miss = run over (round 5 would bring the
+         49-character Fellowship of the Ring title, which breaks the layout).
+         Rules as the game has them since commit 8c60eab: the first miss scores zero and uses the second chance, later
+         correct picks earn half points, the second miss ends the run.
          Points from the game's own rule (10 + 2 x ceil(remaining s / 2)): taps at 5.6 and 1.8 s elapsed = 16 + 20 = 36 of 200.
 
 LOOK:    The game's own paste-up: ground paper #e9dfcb, cards cream #f8f1e4, ink #211c18, muted #5d5146, rule #8c7d6b, line #baac96.
@@ -27,17 +30,22 @@ SHOTS:
   1  0.0-5.6    Round 1 at full frame, thumbnail at frame 0: "Play along" left, the real UI centre, "10 seconds to pick" right.
                 Real timer 0:10 -> 0:05; the film echo 10..5 at 300 px.
   2  5.6-7.75   Tap Forrest Gump -> green, "0.4 IMDb points higher", "That's right.", 16 pts; Next round tapped at 7.6.
-  3  7.75-11.2  Carry-over: Inglourious Basterds flies out, Forrest Gump slides to the left slot, Saving Private Ryan slams in.
-                Round 2 answered fast (+20 = 36 pts). "The winner stays" left, 8.5-12.6.
-  4  11.2-19.4  Round 3, slow: The Matrix slams in, the count returns, "Every pair within half a point" left. Tap The Matrix (16.1):
-                pink, 8.8 vs 8.7, the miss dash, RUN OVER 36 of 200, the midnight UTC line. Held 3 s (data-hold).
-  5  19.4-30.1  Hand-off: the phone fades in with its matchup exactly over the stage's (scale 1.59), then pulls back to 1x.
-                Left: "Played right in the Reddit post"; the game slides down to a labelled thread placeholder with
-                "Then argue in today's thread"; it slides back for the claim "A new lineup every midnight UTC".
-  6  29.7-38.4  End card on paper: the film mark is pressed on and a yellow fill rises through it, the wordmark wipes in,
-                Play today lands and is pressed, "A daily game on Reddit", held 4.9 s.
+  3  7.75-11.05 The app's own Next round slide (440 ms ease-in-out, clipped by the matchup): Inglourious Basterds slides out
+                left, Forrest Gump moves to the left slot, Saving Private Ryan enters from the right. Round 2 answered fast
+                (+20 = 36 pts). "The winner stays" left, 8.5-12.6.
+  4  11.05-19.15 Round 3, slow: the winner stays on top while Saving Private Ryan slides out under it; The Matrix enters.
+                The count returns; "Every pair within half a point" left. Tap The Matrix (16.1): the real "Second chance!" box,
+                "Correct picks now earn half points.", Matrix pink, Forrest Gump shows "0.1 IMDb points higher", the miss dash.
+  5  19.15-25.6 Round 4 at half points: "Pick the higher-rated movie for half points."; "Miss once, keep playing" left.
+                Tap American Beauty (21.9): second miss, both ratings, RUN OVER 36 of 200, the midnight UTC line. Held 3.4 s.
+  6  25.6-36.3  Hand-off: the phone fades in with its matchup exactly over the stage's (scale 1.59), then pulls back to 1x.
+                Left: "Played right in the Reddit post"; the game slides down to the real r/movie_rankr_dev feed (your
+                three phone screenshots, stitched), which flicks from Science Fiction to Horror, then 1990s and 1980s, with
+                "Pick a genre or a decade"; the game slides back for the claim "A new lineup every midnight UTC".
+  7  35.9-44.6  End card on paper: the film mark is pressed on and a yellow fill rises through it, the wordmark wipes in,
+                Play today lands and is pressed, "A daily game on Reddit", held.
 BANNED:  a dark void; glow or particles; fades with slide-up; pills, numbered labels, mono caps labels; three cards in a row;
          the logo docked in a corner; titles moving after they land; invented UI (no bonus meter inside the game, the timer only);
-         Reddit's own interface drawn by hand (real recording or a labelled placeholder only).
-QA:      0.0 (thumbnail) · 6.2 (correct state) · 8.1 (carry-over) · 17.5 (run over) · 19.42-20.1 (hand-off seam) ·
-         25.5 (placeholder labelled) · 33.5 (end card).
+         Reddit's own interface drawn by hand (real screenshots or recordings only).
+QA:      0.0 (thumbnail) · 6.2 (correct state) · 7.97 (slide) · 11.27 (stays-left slide) · 16.8 (second chance) ·
+         20.2 (half points) · 22.6 (run over) · 25.7-26.4 (hand-off) · 30.5-32.8 (feed scroll) · 40.0 (end card).

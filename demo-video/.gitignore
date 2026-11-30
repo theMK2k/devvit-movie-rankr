@@ -1,3 +1,7 @@
 # HyperFrames snapshots, check reports and render caches
 */.hyperframes/
 */renders/
+# Third-party music: kept local, not redistributed
+*/assets/music/
+# Studio thumbnail cache
+*/.thumbnails/

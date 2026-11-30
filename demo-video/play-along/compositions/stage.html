@@ -7,11 +7,13 @@
     #st-head { position: absolute; top: 30px; left: 0; width: 1097.14px; font-size: 46px; }
     #st-progress { position: absolute; top: 80px; left: 268.57px; width: 560px; }
     #st-status { position: absolute; top: 104px; left: 0; width: 1097.14px; }
-    #st-status-b { visibility: hidden; }
-    #st-matchup { position: absolute; top: 130px; left: 377.07px; height: 363px; }
+    /* The app clips the matchup while cards slide (overflow: clip, 4 px margin). */
+    #st-matchup { position: absolute; top: 130px; left: 377.07px; height: 368px; overflow: clip; overflow-clip-margin: 4px; }
+    #c-fg { z-index: 2; }
+    #st-vs { z-index: 3; }
     #st-next { position: absolute; top: 507px; left: 548.57px; translate: -50% 0; opacity: 0; }
     #st-midnight { position: absolute; top: 507px; left: 0; width: 1097.14px; opacity: 0; }
-    #st-result { opacity: 0; }
+    #st-chance, #st-result { opacity: 0; }
 
     #st-count { position: absolute; left: 1290px; top: 300px; width: 534px; text-align: center; }
     #st-countnum { display: inline-block; font: 800 300px/0.9 var(--display); letter-spacing: -0.02em; color: var(--ink); }
@@ -27,7 +29,7 @@
         <div id="st-progress" class="progress">
           <span>Round <span id="st-round">1</span> of 10</span>
           <span class="progress-track">
-            <span id="st-d1" class="current"></span><span id="st-d2"></span><span id="st-d3"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            <span id="st-d1" class="current"></span><span id="st-d2"></span><span id="st-d3"></span><span id="st-d4"></span><span></span><span></span><span></span><span></span><span></span><span></span>
           </span>
           <span class="round-metrics"><span><b id="st-pts">0</b> pts</span><span id="st-timer" class="timer">0:10</span></span>
         </div>
@@ -38,7 +40,6 @@
           <div id="c-ib" class="movie">
             <span class="poster"><img src="assets/posters/tt0361748.webp" alt="" /></span>
             <span class="movie-info"><span class="movie-title">Inglourious Basterds</span><span class="movie-year">2009</span></span>
-            <span id="r-ib" class="rating"></span>
           </div>
           <div id="c-fg" class="movie">
             <span class="poster"><img src="assets/posters/tt0109830.webp" alt="" /></span>
@@ -48,14 +49,18 @@
           <div id="c-spr" class="movie">
             <span class="poster"><img src="assets/posters/tt0120815.webp" alt="" /></span>
             <span class="movie-info"><span class="movie-title">Saving Private Ryan</span><span class="movie-year">1998</span></span>
-            <span id="r-spr" class="rating"></span>
           </div>
           <div id="c-mat" class="movie">
             <span class="poster"><img src="assets/posters/tt0133093.webp" alt="" /></span>
             <span class="movie-info"><span class="movie-title">The Matrix</span><span class="movie-year">1999</span></span>
-            <span id="r-mat" class="rating"><span><strong>8.7</strong> / 10</span><span>Your pick</span></span>
+          </div>
+          <div id="c-ab" class="movie">
+            <span class="poster"><img src="assets/posters/tt0169547.webp" alt="" /></span>
+            <span class="movie-info"><span class="movie-title">American Beauty</span><span class="movie-year">1999</span></span>
+            <span id="r-ab" class="rating"><span><strong>8.3</strong> / 10</span><span>Your pick</span></span>
           </div>
           <span id="st-vs" class="versus">vs</span>
+          <p id="st-chance" class="matchup-result"><strong>Second chance!</strong><span>Correct picks now earn half points.</span></p>
           <p id="st-result" class="matchup-result" data-hold="true"><strong>Run over</strong><span>Your score: 36 of 200</span></p>
         </div>
 
@@ -74,6 +79,9 @@
       <div id="st-line2" class="clip" data-start="13" data-duration="3.6" data-track-index="2">
         <div class="film-line st-line"><span class="w">Every</span> <span class="w">pair</span><br /><span class="w">within</span> <span class="w">half</span><br /><span class="w">a</span> <span class="w">point</span></div>
       </div>
+      <div id="st-line3" class="clip" data-start="19.4" data-duration="2.8" data-track-index="2">
+        <div class="film-line st-line"><span class="w">Miss</span> <span class="w">once,</span><br /><span class="w">keep</span> <span class="w">playing</span></div>
+      </div>
     </div>
 
     <div id="st-touch" class="touch"></div>
@@ -87,13 +95,16 @@
 
       // Screen positions (px) of the things a finger touches.
       const TAP = { left: [802, 435], right: [1118, 435], next: [960, 926] };
-      const SLOT = { left: 0, right: 180.85, off: 760 };
-      // Card heights from the app's CSS: 1-line title 297.4, 2-line 317.4, + rating strip 65.6.
-      const H1 = 297.4, H2 = 317.4, HS = 363;
+      // Slots in the matchup (CSS px): one slot = card width + gap = 180.85.
+      const SLOT = { left: 0, right: 180.85, in: 361.7, out: -180.85 };
+      // Card heights from the app's CSS: 1-line title 297.4, 2-line 317.4; with a two-line rating strip about 367.4, so 368.
+      const H1 = 297.4, H2 = 317.4, HS = 368;
+      // The app's Next round slide: 440 ms ease-in-out, everything moves one slot.
+      const SLIDE = { duration: 0.44, ease: "power1.inOut" };
 
       gsap.set("#c-ib", { x: SLOT.left, minHeight: H2 });
       gsap.set("#c-fg", { x: SLOT.right, minHeight: H2 });
-      gsap.set(["#c-spr", "#c-mat"], { x: SLOT.off, opacity: 0 });
+      gsap.set(["#c-spr", "#c-mat", "#c-ab"], { x: SLOT.in, opacity: 0 });
       gsap.set("#st-touch", { x: 960, y: 540, opacity: 0 });
 
       const tl = gsap.timeline({ paused: true });
@@ -116,28 +127,56 @@
         txt("#st-countnum", String(n), t);
         ft("#st-countnum", { scale: 1.12 }, { scale: 1, duration: 0.16, ease: "power3.out" }, t);
       }
+      function countIn(t) {
+        txt("#st-countnum", "10", t);
+        ft("#st-count", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power2.out" }, t);
+      }
+      function countOut(t) {
+        tl.to("#st-count", { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, t);
+      }
       function wordsIn(sel, t) {
         ft(sel + " .w", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.067, ease: "power2.out" }, t);
       }
       function wordsOut(sel, t) {
         tl.to(sel + " .w", { opacity: 0, filter: "blur(8px)", duration: 0.18, stagger: 0.03, ease: "power2.in" }, t);
       }
-      function chooseState(round, t) {
+      function chooseState(round, status, t) {
         txt("#st-round", String(round), t);
-        txt("#st-status", "Pick the movie with the higher IMDb rating.", t);
+        txt("#st-status", status, t);
+        tl.set("#st-status", { opacity: 1 }, t);
         tl.set("#st-next", { opacity: 0 }, t);
-        tl.set("#st-timer", { opacity: 1 }, t + 0.6);
         txt("#st-timer", "0:10", t);
+        tl.set("#st-timer", { opacity: 1 }, t + 0.6);
       }
-      function correctState(cardSel, stripSel, gapText, pts, dash, t) {
+      function correctState(cardSel, gapText, pts, dash, t) {
         tl.to(cardSel, { backgroundColor: success, duration: 0.15, ease: "none" }, t);
-        tl.set(stripSel, { display: "flex" }, t);
-        txt(stripSel + "-gap", gapText, t);
+        tl.set("#r-fg", { display: "flex" }, t);
+        txt("#r-fg-gap", gapText, t);
         txt("#st-status", "That’s right.", t);
         txt("#st-pts", String(pts), t);
         cls(dash, "passed", t);
         tl.set("#st-timer", { opacity: 0 }, t);
         tl.set("#st-next", { opacity: 1 }, t);
+      }
+      // Next round, as the app animates it. When the winner was on the right, the loser slides out
+      // left and the winner moves over; when the winner is already left, it stays on top and the
+      // loser slides out underneath it. The challenger always enters from the right. Clipped by the matchup.
+      // The app keeps the cards of a row the same height (the taller title sets it). While the loser is still
+      // in view, all three cards share the tallest height; once it has gone, the new pair settles to its own.
+      function slide({ out, winnerMoves, enter, outH, enterH, winnerH, t }) {
+        const pairH = Math.max(enterH, winnerH);
+        const slideH = Math.max(outH, pairH);
+        tl.set("#r-fg", { display: "none" }, t);
+        tl.set("#c-fg", { backgroundColor: cream, minHeight: slideH }, t);
+        tl.set(out, { backgroundColor: cream, minHeight: slideH }, t);
+        tl.to(out, Object.assign({ x: winnerMoves ? SLOT.out : SLOT.left }, SLIDE), t);
+        tl.set(out, { opacity: 0 }, t + 0.45);
+        if (winnerMoves) tl.to("#c-fg", Object.assign({ x: SLOT.left }, SLIDE), t);
+        tl.set(enter, { opacity: 1, minHeight: slideH }, t);
+        ft(enter, { x: SLOT.in }, Object.assign({ x: SLOT.right }, SLIDE), t);
+        if (pairH < slideH) {
+          ft(["#c-fg", enter], { minHeight: slideH }, { minHeight: pairH, duration: 0.2, ease: "power2.inOut" }, t + SLIDE.duration);
+        }
       }
 
       // ---- Round 1: Inglourious Basterds 8.4 vs Forrest Gump 8.8. The viewer gets 5.6 s to guess.
@@ -145,75 +184,81 @@
       wordsOut("#st-line0", 5.6);
       touch(TAP.right, 5.6);
       press("#c-fg", 5.6, 2);
-      tl.to("#st-count", { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, 5.7);
+      countOut(5.7);
       tl.set(["#c-ib", "#c-fg"], { minHeight: HS }, 5.85);
-      correctState("#c-fg", "#r-fg", "0.4", 16, "#st-d1", 5.85);
-
+      correctState("#c-fg", "0.4", 16, "#st-d1", 5.85);
       touch(TAP.next, 7.6);
       press("#st-next", 7.6, 3);
 
-      // Carry-over to round 2: the loser flies out, the winner takes the left slot, a challenger slams in.
-      chooseState(2, 7.75);
+      // ---- Round 2: Forrest Gump vs Saving Private Ryan 8.6, answered fast.
+      chooseState(2, "Pick the movie with the higher IMDb rating.", 7.75);
       cls("#st-d2", "current", 7.75);
-      tl.set("#r-fg", { display: "none" }, 7.75);
-      tl.to("#c-ib", { x: -620, duration: 0.3, ease: "power3.in" }, 7.75);
-      tl.set("#c-ib", { opacity: 0 }, 8.06);
-      tl.to("#c-fg", { backgroundColor: cream, duration: 0.15, ease: "none" }, 7.75);
-      tl.set("#c-fg", { minHeight: H2 }, 7.75);
-      tl.to("#c-fg", { x: SLOT.left, duration: 0.45, ease: "power3.inOut" }, 7.8);
-      tl.set("#c-spr", { minHeight: H2, opacity: 1 }, 7.95);
-      ft("#c-spr", { x: SLOT.off }, { x: SLOT.right, duration: 0.45, ease: "expo.out" }, 7.95);
-
+      slide({ out: "#c-ib", winnerMoves: true, enter: "#c-spr", outH: H2, enterH: H2, winnerH: H2, t: 7.75 });
       wordsIn("#st-line1", 8.5);
       wordsOut("#st-line1", 12.45);
-
-      // ---- Round 2: Forrest Gump vs Saving Private Ryan 8.6, answered fast.
       tick(9, 9.2);
       touch(TAP.left, 9.5);
       press("#c-fg", 9.5, 2);
       tl.set(["#c-fg", "#c-spr"], { minHeight: HS }, 9.7);
-      correctState("#c-fg", "#r-fg", "0.2", 36, "#st-d2", 9.7);
+      correctState("#c-fg", "0.2", 36, "#st-d2", 9.7);
       touch(TAP.next, 10.9);
       press("#st-next", 10.9, 3);
 
-      chooseState(3, 11.05);
-      cls("#st-d3", "current", 11.05);
-      tl.set("#r-fg", { display: "none" }, 11.05);
-      tl.to("#c-fg", { backgroundColor: cream, duration: 0.15, ease: "none" }, 11.05);
-      tl.set("#c-fg", { minHeight: H1 }, 11.05);
-      tl.to("#c-spr", { y: 560, duration: 0.3, ease: "power3.in" }, 11.05);
-      tl.set("#c-spr", { opacity: 0 }, 11.36);
-      tl.set("#c-mat", { minHeight: H1, opacity: 1 }, 11.2);
-      ft("#c-mat", { x: SLOT.off }, { x: SLOT.right, duration: 0.45, ease: "expo.out" }, 11.2);
-
       // ---- Round 3: Forrest Gump 8.8 vs The Matrix 8.7. Slow; the viewer guesses again.
-      txt("#st-countnum", "10", 11.65);
-      ft("#st-count", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power2.out" }, 11.65);
+      chooseState(3, "Pick the movie with the higher IMDb rating.", 11.05);
+      cls("#st-d3", "current", 11.05);
+      slide({ out: "#c-spr", winnerMoves: false, enter: "#c-mat", outH: H2, enterH: H1, winnerH: H1, t: 11.05 });
+      countIn(11.65);
       [9, 8, 7, 6].forEach((n, i) => tick(n, 12.65 + i));
       wordsIn("#st-line2", 13.0);
       wordsOut("#st-line2", 16.35);
-
       touch(TAP.right, 16.1);
       press("#c-mat", 16.1, 2);
-      tl.to("#st-count", { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, 16.2);
+      countOut(16.2);
 
-      // Run over: both ratings, the miss dash, the result box, the midnight line.
-      const T = 16.35;
-      tl.set(["#c-fg", "#c-mat"], { minHeight: HS }, T);
-      tl.to("#c-mat", { backgroundColor: incorrect, duration: 0.15, ease: "none" }, T);
-      tl.set(["#r-fg", "#r-mat"], { display: "flex" }, T);
-      tl.set("#r-fg-a", { display: "none" }, T);
-      tl.set(["#r-fg-l1", "#r-fg-l2"], { display: "inline" }, T);
-      cls("#st-d3", "missed", T);
-      tl.set("#st-timer", { opacity: 0 }, T);
-      tl.set("#st-status", { opacity: 0 }, T);
-      tl.set("#st-vs", { opacity: 0 }, T);
-      ft("#st-result", { opacity: 0, scale: 1.18 }, { opacity: 1, scale: 1, duration: 0.18, ease: "power4.out" }, T);
-      tl.set("#st-midnight", { opacity: 1 }, T);
+      // First miss: the real "Second chance!" state. Zero points, the winner shows the gap.
+      const S = 16.35;
+      tl.set(["#c-fg", "#c-mat"], { minHeight: HS }, S);
+      tl.to("#c-mat", { backgroundColor: incorrect, duration: 0.15, ease: "none" }, S);
+      tl.set("#r-fg", { display: "flex" }, S);
+      txt("#r-fg-gap", "0.1", S);
+      cls("#st-d3", "missed", S);
+      tl.set(["#st-status", "#st-timer", "#st-vs"], { opacity: 0 }, S);
+      ft("#st-chance", { opacity: 0, scale: 1.18 }, { opacity: 1, scale: 1, duration: 0.18, ease: "power4.out" }, S);
+      tl.set("#st-next", { opacity: 1 }, S);
+      touch(TAP.next, 19.0);
+      press("#st-next", 19.0, 3);
 
-            // Hand-off: the phone fades in with its matchup exactly over this one, then this stage blurs away.
-      tl.to(["#st-head", "#st-progress", "#st-midnight"], { filter: "blur(6px)", opacity: 0, duration: 0.15, ease: "power2.in" }, 19.25);
-      tl.to("#st-all", { filter: "blur(6px)", opacity: 0, duration: 0.25, ease: "power2.in" }, 19.55);
+      // ---- Round 4 at half points: Forrest Gump 8.8 vs American Beauty 8.3.
+      const R4 = 19.15;
+      chooseState(4, "Pick the higher-rated movie for half points.", R4);
+      tl.set("#st-chance", { opacity: 0 }, R4);
+      tl.set("#st-vs", { opacity: 1 }, R4);
+      cls("#st-d4", "current", R4);
+      slide({ out: "#c-mat", winnerMoves: false, enter: "#c-ab", outH: H1, enterH: H1, winnerH: H1, t: R4 });
+      wordsIn("#st-line3", 19.4);
+      wordsOut("#st-line3", 21.95);
+      countIn(19.6);
+      [9, 8].forEach((n, i) => tick(n, 20.6 + i));
+      touch(TAP.right, 21.9);
+      press("#c-ab", 21.9, 2);
+      countOut(22.0);
+
+      // Second miss: run over. Both ratings, both miss dashes, the result box, the midnight line.
+      const L = 22.15;
+      tl.set(["#c-fg", "#c-ab"], { minHeight: HS }, L);
+      tl.to("#c-ab", { backgroundColor: incorrect, duration: 0.15, ease: "none" }, L);
+      tl.set(["#r-fg", "#r-ab"], { display: "flex" }, L);
+      tl.set("#r-fg-a", { display: "none" }, L);
+      tl.set(["#r-fg-l1", "#r-fg-l2"], { display: "inline" }, L);
+      cls("#st-d4", "missed", L);
+      tl.set(["#st-timer", "#st-status", "#st-vs"], { opacity: 0 }, L);
+      ft("#st-result", { opacity: 0, scale: 1.18 }, { opacity: 1, scale: 1, duration: 0.18, ease: "power4.out" }, L);
+      tl.set("#st-midnight", { opacity: 1 }, L);
+
+      // Hand-off at 25.6: the phone fades in with its matchup exactly over this one, then this stage blurs away.
+      tl.to(["#st-head", "#st-progress", "#st-midnight"], { filter: "blur(6px)", opacity: 0, duration: 0.15, ease: "power2.in" }, 25.45);
+      tl.to("#st-all", { filter: "blur(6px)", opacity: 0, duration: 0.25, ease: "power2.in" }, 25.75);
 
       window.__timelines["stage"] = tl;
     })();

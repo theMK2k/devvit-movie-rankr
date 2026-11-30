@@ -215,22 +215,6 @@
   background: #0d0b09;
 }
 
-/* A labelled placeholder for footage only the person can record. */
-.placeholder {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  gap: 10px;
-  padding: 28px;
-  text-align: center;
-  background:
-    repeating-linear-gradient(-45deg, rgba(33, 28, 24, 0.1) 0 2px, transparent 2px 14px),
-    var(--paper);
-}
-.placeholder b { font: 800 30px/1 var(--display); letter-spacing: 0.02em; text-transform: uppercase; }
-.placeholder span { font: 500 19px/1.3 var(--body); color: var(--muted); }
-
 /* Touch contact: an ink disc, no ring. Position it with GSAP x/y on its centre. */
 .touch {
   position: absolute;

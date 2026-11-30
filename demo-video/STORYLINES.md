@@ -1,6 +1,6 @@
 # movie-rankr demo film: storylines
 
-**Status:** all three are built as HyperFrames projects in this folder: `play-along/`, `comment-fight/` and `half-a-point/`. Each has its own `SPEC.md` (as built) and `REVIEW.md`. Play Along ends on a round-3 miss (Forrest Gump vs The Matrix) rather than round 6.
+**Status:** all three are built as HyperFrames projects in this folder: `play-along/`, `comment-fight/` and `half-a-point/`. Each has its own `SPEC.md` (as built) and `REVIEW.md`. Play Along follows the game's second-chance rule: a first miss in round 3 (Forrest Gump vs The Matrix), then a second miss at half points in round 4 (American Beauty).
 
 **Real data:** the lineups come from the game's own `pickMovies()` in `src/server/game.ts`, run over the real catalog with a seeded random index (mulberry32). Seed 2554 gives the All Movies lineup: Inglourious Basterds, Forrest Gump, Saving Private Ryan, The Matrix, American Beauty, Fellowship of the Ring, The Usual Suspects, The Dark Knight, The Godfather, The Shawshank Redemption, The Godfather Part II. Half a Point uses the first matchup of the lineups for six other modes.
 

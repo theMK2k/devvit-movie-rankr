@@ -180,6 +180,9 @@
       const C = (k) => css.getPropertyValue("--" + k).trim();
       const COL = { ink: C("ink"), paper: C("paper"), yellow: C("yellow"), cream: C("cream") };
 
+      // Built on the original 120 bpm grid, then played 5.9% slower (timeScale) so every beat lands on
+      // the music's 113.3 bpm grid: one beat = 0.5294 s. Positions below are in the original 0.5 s beats.
+      const K = 0.5294 / 0.5;
       const tl = gsap.timeline({ paused: true });
       const ft = (sel, from, to, t) => tl.fromTo(sel, from, Object.assign({ immediateRender: false }, to), t);
       const txt = (sel, v, t) => tl.set(sel, { textContent: v }, t);
@@ -262,7 +265,9 @@
       names.forEach((n, k) => txt("#r2-name", n, 18.3 + 0.1 * k));
       ft("#r2-name", { scale: 1.2 }, { scale: 1, duration: 0.14, ease: "power4.out" }, 18.3 + 0.1 * (names.length - 1));
 
-      window.__timelines["cuts"] = tl;
+      const film = gsap.timeline({ paused: true });
+      film.add(tl.timeScale(1 / K).paused(false), 0);
+      window.__timelines["cuts"] = film;
     })();
   </script>
 </template>

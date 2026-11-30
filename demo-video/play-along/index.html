@@ -64,13 +64,13 @@
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="38.4" data-width="1920" data-height="1080">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="44.6" data-width="1920" data-height="1080">
       <div
         id="stage"
         data-composition-id="stage"
         data-composition-src="compositions/stage.html"
         data-start="0"
-        data-duration="20"
+        data-duration="26.2"
         data-track-index="1"
         data-track-kind="graphics"
         data-width="1920"
@@ -81,7 +81,7 @@
         id="phone"
         data-composition-id="phone"
         data-composition-src="compositions/phone.html"
-        data-start="19.4"
+        data-start="25.6"
         data-duration="10.7"
         data-track-index="2"
         data-track-kind="graphics"
@@ -93,7 +93,7 @@
         id="endcard"
         data-composition-id="endcard"
         data-composition-src="compositions/endcard.html"
-        data-start="29.7"
+        data-start="35.9"
         data-duration="8.7"
         data-track-index="3"
         data-track-kind="graphics"
@@ -101,6 +101,17 @@
         data-height="1080"
         style="z-index: 3"
       ></div>
+      <!-- Music: Third Eye Sight (Pete Cannon remix instrumental), the same track as Comment Fight, from 63.46 s: its loudest hit lands at 0.56 s, its first stop starts just after the losing tap in round 4 (21.9 s) and its second stop ends one frame after the claim starts at 33.2 s. Levelled to -15 LUFS in assets/music (git-ignored). -->
+      <audio
+        id="music"
+        class="clip"
+        src="assets/music/third-eye-sight.m4a"
+        data-start="0"
+        data-duration="44.6"
+        data-track-index="9"
+        data-volume="1"
+        data-fade-out="1.5"
+      ></audio>
     </div>
     <script>
       window.__timelines = window.__timelines || {};
